@@ -192,3 +192,11 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb
 .legend .origin{color:var(--muted)}.legend .moved{color:var(--risk)}
 .posbox{margin:14px 0 6px;padding:12px 14px;border:1px solid var(--glass-border);border-radius:var(--radius-s);background:var(--glass-hi)}
 .posbox #pPosWarn{color:var(--risk)}
+.regbox #rTable{overflow-x:auto;margin-top:8px}
+.rtable td{padding:3px 4px}
+.rtable input,.rtable select{padding:3px 5px;font-size:12px;min-width:0}
+.rtable input[type=number]{width:92px}
+.rtable input:not([type]){width:110px}
+.rbtns{display:flex;align-items:flex-end}
+.rrow-btns{display:inline-flex;gap:4px}
+.rbar{gap:8px;margin-top:8px}

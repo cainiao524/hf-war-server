@@ -256,7 +256,8 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
 
 // ---------- editor ----------
 function pick(i) {
-  if (draft && sel !== null && dirty() && !confirm("当前星球有未保存的修改，放弃？")) return;
+  if (((draft && sel !== null && dirty()) || (rDirty() && rSel !== i)) && !confirm("当前星球有未保存的修改，放弃？")) return;
+  if (rSel !== i) rDraft = null;
   sel = i; const p = planet(i); draft = freshDraft(p);
   renderList(); renderMap(); renderEditor();
 }
@@ -325,7 +326,8 @@ function renderOfficialRegions(p) {
   for (const d of defs) {
     const s = live[d.regionIndex];
     const tr = document.createElement("tr");
-    tr.append(el("td", {}, d.name || "（未知名）"));
+    const note = p.custom && Array.isArray(p.custom.regions) ? (p.custom.regions[d.regionIndex] || {}).label : "";
+    tr.append(el("td", {}, (d.name || "（未知名）") + (note ? `（${note}）` : "")));
     tr.append(el("td", {}, String(d.regionIndex)));
     tr.append(el("td", {}, d.sizeZh || d.size || (d.regionSize == null ? "—" : "规格 " + d.regionSize)));
     tr.append(el("td", { class: "hash" }, d.settingsHash == null ? "—" : String(d.settingsHash)));
@@ -360,6 +362,7 @@ function renderCamp(p) {
   $("cLive").textContent = live + (p.defense ? ` · 防守剩 ${fmtLeft(p.defense.left)}（来源 ${p.defense.sources.map((s) => "#" + s).join(",") || "?"}）` : "");
   $("btnRestart").classList.toggle("hidden", !(c.type === 4 && p.defenseState));
   renderOfficialRegions(p);
+  renderRegionEditor(p);
   const box = $("cMsgs"); box.replaceChildren();
   const checks = campChecks(p);
   for (const [k, m] of checks) box.append(el("li", { class: k }, m));
@@ -559,7 +562,7 @@ function download(name, text) {
   const a = el("a", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })), download: name });
   document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
-window.addEventListener("beforeunload", (e) => { if ((draft && sel !== null && dirty()) || (oDraft && oDirty()) || moves.size || (xDraft && xDirty())) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", (e) => { if ((draft && sel !== null && dirty()) || (oDraft && oDirty()) || moves.size || (xDraft && xDirty()) || rDirty()) { e.preventDefault(); e.returnValue = ""; } });
 
 if (token()) load().then(() => { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); }).catch(() => {});
 
@@ -1143,3 +1146,121 @@ $("btnEditCampaign").addEventListener("click", () => {
   document.querySelector('.tabs button[data-tab="list"]').click();
   if (tab === "list") { pick(i); const row = document.querySelector("#list .prow.sel"); if (row) row.scrollIntoView({ block: "center" }); }
 });
+
+// ---------- 城市分区编辑（customPlanets[].regions，POST /planet-regions） ----------
+let rSel = null, rDraft = null, rOrig = "[]";
+const SIZE_ZH = { 0: "聚落", 1: "小镇", 2: "城市", 3: "巨型城市" };
+const SIZE_HP = { 0: 100000, 1: 200000, 2: 400000, 3: 600000 };
+function regionTpl(h) { return (S.regionCatalog || []).find((c) => c.settingsHash === h); }
+function rDirty() { return rDraft !== null && JSON.stringify(rDraft) !== rOrig; }
+function rConfigured(p) { return !!(p.custom && Array.isArray(p.custom.regions)); }
+function rInit(p) {
+  rSel = p.index;
+  if (rConfigured(p)) rDraft = JSON.parse(JSON.stringify(p.custom.regions));
+  else rDraft = (p.officialRegions || []).slice().sort((a, b) => a.regionIndex - b.regionIndex)
+    .map((d) => ({ settingsHash: d.settingsHash, regionSize: d.regionSize, maxHealth: d.maxHealth, flags: d.flags, damageMultiplier: d.damageMultiplier }));
+  rOrig = JSON.stringify(rDraft);
+}
+function tplLabel(c) {
+  const pl = planet(c.planetIndex);
+  return `${c.name || "（未知名）"} · ${c.sizeZh || "规格 " + c.regionSize} · 血量 ${Number(c.maxHealth).toLocaleString()}${c.flags ? " · flags " + c.flags : ""} · 来自 #${c.planetIndex} ${pl ? pname(pl) : ""} 第 ${c.regionIndex} 格 · ${c.settingsHash}`;
+}
+function rChecks(p) {
+  const out = [];
+  if (rDraft.length > 8) out.push(["warn", `${rDraft.length} 个分区：官方单星最多 8 个，更多能不能显示未知`]);
+  const seen = new Map();
+  rDraft.forEach((r, i) => {
+    if (!Number.isInteger(r.settingsHash) || r.settingsHash <= 0) out.push(["err", `第 ${i} 格：settingsHash 要是正整数`]);
+    if (r.maxHealth !== undefined && !(Number.isInteger(r.maxHealth) && r.maxHealth >= 2)) out.push(["err", `第 ${i} 格：maxHealth 要是 ≥2 的整数`]);
+    if (r.flags !== undefined && !(Number.isInteger(r.flags) && r.flags >= 0)) out.push(["err", `第 ${i} 格：flags 要是非负整数`]);
+    const st = r.status;
+    if (st) {
+      const mh = r.maxHealth ?? regionTpl(r.settingsHash)?.maxHealth ?? SIZE_HP[r.regionSize ?? 2];
+      if (st.health !== undefined && !(Number.isInteger(st.health) && st.health >= 0 && st.health <= mh)) out.push(["err", `第 ${i} 格：血量要是 0..${mh} 的整数`]);
+      if (st.availabilityFactor !== undefined && !(st.availabilityFactor >= 0 && st.availabilityFactor <= 1)) out.push(["err", `第 ${i} 格：可用度要在 0..1`]);
+    }
+    if (!regionTpl(r.settingsHash)) out.push(["warn", `第 ${i} 格：${r.settingsHash} 不在官方分区目录里，客户端可能没有这个模板（实验）`]);
+    if (seen.has(r.settingsHash)) out.push(["warn", `第 ${i} 格和第 ${seen.get(r.settingsHash)} 格是同一个模板（同名城市）`]);
+    else seen.set(r.settingsHash, i);
+  });
+  const shared = rDraft.filter((r) => (S.regionCatalog || []).some((c) => c.settingsHash === r.settingsHash && c.planetIndex !== p.index));
+  if (shared.length) out.push(["info", `${shared.length} 个分区借用了别的星的城市模板（同名城市会出现在两颗星上；官方也有先例：BASE CAMP 8 同时在 #53 和 #226）`]);
+  if (rConfigured(p)) out.push(["info", "这颗星的分区来自 config（customPlanets）；「恢复底图分区」可删掉这项设置"]);
+  out.push(["info", "【未验证】游戏是否接受新增 / 搬来的分区、地面上城市出现在哪，需要进游戏实测"]);
+  return out;
+}
+function numOrUndef(v) { const t = String(v).trim(); if (t === "") return undefined; const n = Number(t); return Number.isFinite(n) ? n : NaN; }
+function renderRegionEditor(p) {
+  if (!p) return;
+  if (rSel !== p.index || rDraft === null) rInit(p);
+  const box = $("rTable"); box.replaceChildren();
+  $("rState").textContent = (rConfigured(p) ? "已自定义" : "底图") + ` · ${rDraft.length} 个分区` + (rDirty() ? " · 未保存" : "");
+  const tbl = el("table", { class: "cregion-table rtable" });
+  const hr = el("tr", {}, ...["格", "城市（模板名）", "面板备注", "规格", "maxHealth", "flags", "状态", "归属", "血量", "可进入", "可用度", ""].map((h) => el("th", {}, h)));
+  tbl.append(el("thead", {}, hr));
+  const tb = el("tbody", {});
+  const live = Object.fromEntries((p.regions || []).map((r) => [r.regionIndex, r]));
+  rDraft.forEach((r, i) => {
+    const tpl = regionTpl(r.settingsHash);
+    const upd = (fn) => (e) => { fn(e.target); renderRegionEditor(p); };
+    const size = el("select", { onchange: upd((t) => { r.regionSize = Number(t.value); }) },
+      ...[3, 2, 1, 0].map((k) => el("option", { value: k, selected: (r.regionSize ?? tpl?.regionSize ?? 2) === k }, SIZE_ZH[k])));
+    const st = r.status;
+    const mode = el("select", { onchange: upd((t) => { if (t.value === "keep") delete r.status; else r.status = r.status || { owner: 1, health: r.maxHealth ?? tpl?.maxHealth ?? SIZE_HP[r.regionSize ?? 2], isAvailable: true, availabilityFactor: 1 }; }) },
+      el("option", { value: "keep", selected: !st }, live[i] ? "保留当前" : "不写"), el("option", { value: "set", selected: !!st }, "自定"));
+    const owner = el("select", { disabled: !st, onchange: upd((t) => { r.status.owner = Number(t.value); }) },
+      ...(!st && !live[i] ? [el("option", { value: "", selected: true }, "—")] : []),
+      ...[1, 2, 3, 4].map((k) => el("option", { value: k, selected: (st ? st.owner : live[i]?.owner) === k }, OWN[k])));
+    const hp = el("input", { type: "number", min: 0, step: 1, disabled: !st, value: st ? (st.health ?? "") : (live[i]?.health ?? ""), onchange: upd((t) => { const v = numOrUndef(t.value); if (v === undefined) delete r.status.health; else r.status.health = v; }) });
+    const av = el("input", { type: "checkbox", disabled: !st, checked: st ? st.isAvailable !== false : !!live[i]?.isAvailable, onchange: upd((t) => { r.status.isAvailable = t.checked; }) });
+    const fac = el("input", { type: "number", min: 0, max: 1, step: 0.05, disabled: !st, value: st ? (st.availabilityFactor ?? "") : (live[i]?.availabilityFactor ?? ""), onchange: upd((t) => { const v = numOrUndef(t.value); if (v === undefined) delete r.status.availabilityFactor; else r.status.availabilityFactor = v; }) });
+    const mh = el("input", { type: "number", min: 2, step: 1, value: r.maxHealth ?? "", placeholder: String(tpl?.maxHealth ?? SIZE_HP[r.regionSize ?? 2]), onchange: upd((t) => { const v = numOrUndef(t.value); if (v === undefined) delete r.maxHealth; else r.maxHealth = v; }) });
+    const fl = el("input", { type: "number", min: 0, step: 1, value: r.flags ?? "", placeholder: String(tpl?.flags ?? 0), onchange: upd((t) => { const v = numOrUndef(t.value); if (v === undefined) delete r.flags; else r.flags = v; }) });
+    const lab = el("input", { maxlength: 120, value: r.label || "", placeholder: "只在面板显示", onchange: upd((t) => { const v = t.value.trim(); if (v) r.label = v; else delete r.label; }) });
+    const btns = el("span", { class: "rrow-btns" },
+      el("button", { class: "small", title: "上移", disabled: i === 0, onclick: () => { [rDraft[i - 1], rDraft[i]] = [rDraft[i], rDraft[i - 1]]; renderRegionEditor(p); } }, "↑"),
+      el("button", { class: "small danger", title: "删除这个分区", onclick: () => { rDraft.splice(i, 1); renderRegionEditor(p); } }, "✕"));
+    tb.append(el("tr", {}, el("td", {}, String(i)), el("td", {}, (tpl?.name || "（目录外）") + " ", el("small", { class: "hash" }, String(r.settingsHash))),
+      el("td", {}, lab), el("td", {}, size), el("td", {}, mh), el("td", {}, fl), el("td", {}, mode), el("td", {}, owner), el("td", {}, hp), el("td", {}, av), el("td", {}, fac), el("td", {}, btns)));
+  });
+  tbl.append(tb);
+  box.append(rDraft.length ? tbl : el("p", { class: "hint" }, "没有分区。用上面的模板添加，或整颗复制。"));
+  renderRegionTpl();
+  const cp = $("rCopy"), donors = [...new Set((S.regionCatalog || []).map((c) => c.planetIndex))];
+  cp.replaceChildren(...donors.map((i) => { const q = planet(i); const n = (S.regionCatalog || []).filter((c) => c.planetIndex === i); return el("option", { value: i }, `#${i} ${q ? pname(q) : ""} · ${n.length} 个（${[3, 2, 1, 0].map((k) => n.filter((c) => c.regionSize === k).length ? SIZE_ZH[k] + " " + n.filter((c) => c.regionSize === k).length : "").filter(Boolean).join(" / ")}）`); }));
+  const msgs = rChecks(p);
+  $("rMsgs").replaceChildren(...msgs.map(([k, m]) => el("li", { class: k }, m)));
+  $("btnRegSave").disabled = !rDirty() || msgs.some(([k]) => k === "err");
+  $("btnRegUndo").disabled = !rDirty();
+  $("btnRegReset").disabled = !rConfigured(p);
+}
+function renderRegionTpl() {
+  const f = ($("rTplFilter").value || "").trim().toLowerCase(), s = $("rTpl"), keep = s.value;
+  s.replaceChildren();
+  for (const k of [3, 2, 1, 0]) {
+    const opts = (S.regionCatalog || []).filter((c) => c.regionSize === k).map((c) => [c, tplLabel(c)]).filter(([, l]) => !f || l.toLowerCase().includes(f));
+    if (opts.length) s.append(el("optgroup", { label: `${SIZE_ZH[k]}（${opts.length}）` }, ...opts.map(([c, l]) => el("option", { value: c.planetIndex + ":" + c.regionIndex }, l))));
+  }
+  if ([...s.options].some((o) => o.value === keep)) s.value = keep;
+}
+function pickedTpl() { const [pi, ri] = ($("rTpl").value || ":").split(":").map(Number); return (S.regionCatalog || []).find((c) => c.planetIndex === pi && c.regionIndex === ri); }
+function regionPlanet() { return sel === null ? null : planet(sel); }
+$("rTplFilter").addEventListener("input", renderRegionTpl);
+$("btnRegAdd").addEventListener("click", () => { const c = pickedTpl(), p = regionPlanet(); if (!c || !p) return; rDraft.push({ settingsHash: c.settingsHash, regionSize: c.regionSize, maxHealth: c.maxHealth, flags: c.flags, damageMultiplier: c.damageMultiplier }); renderRegionEditor(p); });
+$("btnRegCopy").addEventListener("click", () => { const i = Number($("rCopy").value), p = regionPlanet(); if (!p) return;
+  for (const c of (S.regionCatalog || []).filter((x) => x.planetIndex === i).sort((a, b) => a.regionIndex - b.regionIndex)) rDraft.push({ settingsHash: c.settingsHash, regionSize: c.regionSize, maxHealth: c.maxHealth, flags: c.flags, damageMultiplier: c.damageMultiplier });
+  renderRegionEditor(p); });
+$("btnRegAddHash").addEventListener("click", () => { const p = regionPlanet(), h = Number($("rHash").value.trim()); if (!p || !Number.isInteger(h) || h <= 0) { toast("settingsHash 要是正整数", true); return; }
+  const k = Number($("rSize").value); rDraft.push({ settingsHash: h, regionSize: k, maxHealth: SIZE_HP[k] }); renderRegionEditor(p); });
+$("btnRegUndo").addEventListener("click", () => { const p = regionPlanet(); if (p) { rDraft = null; renderRegionEditor(p); } });
+async function saveRegions(regions) {
+  const p = regionPlanet(); if (!p) return;
+  try {
+    const r = await api("POST", "/planet-regions", { index: p.index, regions });
+    rDraft = null;
+    toast(regions === null ? `已恢复 #${p.index} 的底图分区，sequence ${r.sequence}` : `已保存 #${p.index} 的 ${regions.length} 个分区，sequence ${r.sequence}。游戏内效果未经实测。`);
+    await load(true);
+  } catch (err) { if (err.message !== "401") toast("保存分区失败：" + err.message, true); }
+}
+$("btnRegSave").addEventListener("click", () => saveRegions(rDraft));
+$("btnRegReset").addEventListener("click", () => { if (confirm("删掉这颗星的分区设置，恢复底图分区？")) saveRegions(null); });

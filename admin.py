@@ -219,6 +219,8 @@ class Admin:
                 code, payload = self.delete_custom_planet(body)
             elif route == ("POST", "/positions"):
                 code, payload = self.set_positions(body)
+            elif route == ("POST", "/planet-regions"):
+                code, payload = self.set_planet_regions(body)
             elif route == ("POST", "/orders"):
                 code, payload = self.set_orders(body)
             else:
@@ -400,6 +402,7 @@ class Admin:
             "terrainSource": self.terrains["scope"],
             "terrainNameBuild": self.terrains.get("nameBuild"),
             "terrainRegions": {str(h): v for h, v in self._terrain_regions(base).items()},
+            "regionCatalog": self._region_catalog(base),
         }
 
     def preview(self) -> dict:
@@ -659,6 +662,61 @@ class Admin:
         cfg = copy.deepcopy(self.war.config)
         cfg["customPlanets"] = lst
         return 200, self._write_config(cfg, f"positions {len(items)}")
+
+    def set_planet_regions(self, body: dict) -> tuple[int, dict]:
+        """City regions of one planet: {"index", "regions": [...] | null}. Stored as the "regions" key of the
+        planet's customPlanets entry (an "override" entry is created for a base planet); null removes it."""
+        if not isinstance(body, dict) or not _is_int(body.get("index")):
+            return 400, {"error": "index must be an integer"}
+        idx, regions = body["index"], body.get("regions")
+        base = self._base_indices()
+        lst = self._custom_list()
+        entry = next((e for e in lst if e.get("index") == idx), None)
+        if regions is None:
+            if entry is None or "regions" not in entry:
+                return 200, {"ok": True, "unchanged": True, "sequence": self.war.sequence}
+            entry.pop("regions")
+            if entry.get("mode") == "override" and not set(entry) - {"index", "mode", "label", "note"}:
+                lst = [e for e in lst if e is not entry]
+        else:
+            try:
+                regions = customplanets.normalize_regions(regions)
+            except ValueError as error:
+                return 400, {"error": str(error)}
+            if entry is None:
+                if idx not in base:
+                    return 400, {"error": f"#{idx} 不在战局里"}
+                entry = {"index": idx, "mode": "override"}
+                lst.append(entry)
+            entry["regions"] = regions
+            entry.pop("copyRegionsFrom", None)
+        try:
+            lst = customplanets.normalize_list(lst, base)
+        except ValueError as error:
+            return 400, {"error": str(error)}
+        lst.sort(key=lambda e: e.get("index", 0))
+        cfg = copy.deepcopy(self.war.config)
+        cfg["customPlanets"] = lst
+        result = self._write_config(cfg, f"regions {idx}")
+        result["warnings"] = self.war.campaign_notes.get(idx, [])
+        return 200, result
+
+    def _region_catalog(self, base: str) -> list[dict]:
+        """Every official region definition in the base WarInfo, with names (community) and owner planet."""
+        info, _s, _a, _n, _f = self.war._base_bodies(base)
+        out = []
+        for r in info.get("planetRegions") or []:
+            if not isinstance(r, dict) or not _is_int(r.get("settingsHash")):
+                continue
+            named = self.region_names.get(r["settingsHash"], {})
+            pn = self.planet_names.get(r.get("planetIndex"), {})
+            out.append({"settingsHash": r["settingsHash"], "planetIndex": r.get("planetIndex"),
+                        "planetZh": pn.get("zh", ""), "planetEn": pn.get("en", ""),
+                        "regionIndex": r.get("regionIndex"), "regionSize": r.get("regionSize"),
+                        "sizeZh": REGION_SIZE_ZH.get(r.get("regionSize"), ""), "maxHealth": r.get("maxHealth"),
+                        "flags": r.get("flags"), "damageMultiplier": r.get("damageMultiplier"),
+                        "name": named.get("en") or ""})
+        return out
 
     def restart_defense(self, body: dict) -> tuple[int, dict]:
         index = body.get("index")

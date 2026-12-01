@@ -16,6 +16,7 @@
 | 底图 | 只有 2026-10-14 冻结战况 | `config.json` 的 `"base"`：`"official"`（默认，官方当前战况）或 `"frozen"` |
 | 刷新 | 无 | `tools/refresh_official.py`（只读 GET，原子写入，服务器自动热加载） |
 | 自创星球 | 不能加星、不能改地形和坐标 | `customPlanets`：新编号 + 地形模板（UVP、寂域源头、教程火星等隐藏行）、覆盖现有星的地形和坐标；星图支持拖动改坐标（第 7A 节；HF 下游戏是否接受**未经实测**） |
+| 城市分区 | 只能复制整颗星的分区（copyRegionsFrom） | 面板「城市分区（编辑）」：从官方 211 个分区模板里挑、增删、排序、改规格 / 血量 / 状态（第 7B 节；游戏内效果**未经实测**） |
 | 星球效果校验 | 未定义的 ID 只警告 | 任意整数 ID、重复、超过 32 条都可以写入快照；未登记、不出任务、缺配对、超过 32 条都只警告，不拦保存。`validate.py` 同样把这些当警告 |
 | 配置 | `effects` | 另有 `removeEffects`、`clearEffects`、`customEffects`、`officialAssignments`、`officialNews`、`configFirst`、`autoPairEffects`、`gweScope`、`assignments`、`news` |
 | 网页 | 无 | **`/admin` 网页自定义星球**（第 6 节）：搜索 273 颗星、改归属、增删效果、星图、预览快照、导入导出配置 |
@@ -265,6 +266,7 @@ HellForge 客户端常见上限是每星 **32** 条，本服务**不再截断**�
 - 右栏：改**归属**（改成敌方且没有战役时，服务器会自动补一条标准解放战役）；**战役**一栏见第 7 节。**当前效果**用标签显示：虚线是底图原有的，金边是新加的，点 × 只移除这一条。计数在超过 32 条时变黄提示，但不会拦保存。
 - **配对效果**：13 对「标签 type40 + 出现 type71」（例如 1306 龙蟑 ↔ 1309）**默认不会自动补**。加其中一条时会黄字提醒缺另一条；需要时再点「补上缺失的配对」。顶栏「自动补配对效果」（`autoPairEffects`）打开后，生成快照才会按 CPV 规则补齐。1413 入侵舰队的配对是 1414，同样默认不自动加。
 - **添加效果**：目录里 315 条官方定义，按分类分组，支持按 ID 或名称搜索；也可以在输入框里填任意整数 ID（目录外、重复都可以）。未登记、不出任务（1190/1228/1229/1230/1241/1252/1352/1418）、缺配对、超过 32 条都只显示警告，**保存不会因此失败**。旧版的「旧版HF未核实」标记和「隐藏风险 ID」开关已去掉。分类沿用新目录（`data/effects-catalog-zh.csv` 的 `group` 列），其中 1406 寂域内部星球单独放在「星球环境与通路」。
+  - 1406「寂域内部星球」（type97，SIDEBOARD VOID）归在「寂域」分组，和其他寂域效果放一起；它的实际作用未核实。原来单独的「星球环境与通路」分组已经没有条目，删掉了。
 - 「保存」：服务器把改动算成 config.json 里的 `effects` / `removeEffects` / `owner`，**先备份**到 `data/config-backups/`（保留最近 20 份），再原子写入；热加载后 sequence +1，玩家约 1 分钟内看到。「重置为底图」会删掉这颗星的配置。
 - 顶栏：切底图（官方 / 冻结）、`gweScope`；「预览快照」就是玩家拉到的 `/v1/snapshot`，会显示有没有通过硬性校验；未定义 ID、超过 32 条只作为提示，并且可以下载完整快照；「导出配置」「导入配置」（导入前同样会备份）。导入时如果文件里没有 `assignments` 键，会保留当前的自定义指令。
 - **指令**页签：发布战争级指令（重要指令 / 次要命令 / 战略机遇 / 战略要务）。任务模板包括解放星球（type 11）、到期守住（type 13）、防守成功次数（type 12，社区形状）、击杀敌人（type 3）。次要命令、战略机遇、战略要务的标题和投递方式是**推断**（Wiki 有记载，但没有抓到过官方原始 assignment JSON）；重要指令的「重要指令 / MAJOR ORDER」和 `setting.type = 4` 已用官方样本核实。重要指令默认生成一条 `globalEvent` 简报（无过场影像 id）；次要/机遇/要务默认不弹简报，可另配一条新闻。勋章数量只显示在命令卡上，**HellForge 下不会真正到账**（游戏没有战争指令领取接口）。可隐藏官方或过期缓存的指令和新闻，或让自定义排在前面。自定义指令按战争钟对 `expiresIn` 倒计时。见 `docs/panel-orders.png`。
@@ -439,6 +441,37 @@ CPV（`war-proxy/addon.py`）能稳定出任务，是因为它除了加效果，
   - 列表里选中一颗星后，编辑页有「坐标」框，可以填数字、「藏到原点」、保存或撤销。
   - 坐标在原点的星（例如 264/265）会画在超级地球旁边的小圈上，用虚线连到原点，并标注「实际在原点」。
   - 保存坐标时：给现有星写一条 override 条目；自创星直接更新它的坐标（同时取消「藏到原点」）。
+
+## 7B. 自定义城市分区（config `customPlanets[].regions`，面板「城市分区（编辑）」）
+
+**数据结构（本机官方 WarInfo / Status 核对过，war 801）：**
+- WarInfo `planetRegions`（定义，211 条，84 颗星）：`planetIndex, regionIndex, settingsHash, maxHealth, regionSize, flags, damageMultiplier`，全是整数（damageMultiplier 全为 1.5）。每颗星的 regionIndex 都是 0..n-1；单星最多 8 个（#260 生化斯坦）。
+- `regionSize` 只有 0 聚落 / 1 小镇 / 2 城市 / 3 巨型城市（38 / 60 / 75 / 38）。**没有“工厂”这个类型**。常见血量 100000 / 200000 / 400000 / 600000，#260 和 #158 那几个更高。
+- `flags`：9 条是 1（#260 生化斯坦全部 8 个 + #158 的 EVOLUTION PLATS），其余 0；含义【未验证】。
+- Status `planetRegions`（状态，37 条，15 颗星）：`planetIndex, regionIndex, owner, health, regerPerSecond（官方就是这个拼法）, availabilityFactor, isAvailable, players`。只有正在打的分区才有状态行。
+- 名字不在战况数据里。`data/planet-region-names.json` 是社区 API 按分区 settingsHash 对的英文名（209 条，#141 第 0 格无名）；其中的 size 标签有和 regionSize 对不上的（BASE CAMP 8 标 MegaCity，但在 #53 是 regionSize 2）。
+- 同一个分区 settingsHash 官方就用在过两颗星上：BASE CAMP 8（#53 第 2 格、#226 第 1 格）。
+
+**客户端那边（hd2-datamined LEVELGEN-FIELDS / PLANET-TABLES 26088801，只读文档）：** `planet_region_settings` 有 369 行城市模板，其中 24 行带模板路径 `cyberstan_city_template` / `factory_city_template`，阵营 344 行超级地球、25 行生化人。所以“工厂城市”是**客户端模板**，不是 WarInfo 里的一种 regionSize。369 行和 WarInfo 的 211 个分区 settingsHash 怎么对应（哪一个 hash 是工厂模板）：【未验证，本机没有数据】。
+
+**能做的（本服务已实现）：**
+- 给任何星（含自创星）设一组分区：每个分区挑一个已有的分区 settingsHash（面板列出官方 211 个，带名字、规格、血量、原星球），可以调规格、maxHealth、flags，可写状态（归属、血量、可进入、可用度），可以整颗复制别的星的分区再增删。
+- regionIndex 按列表顺序重排；WarInfo 定义和 Status 状态一起写；没填状态的格，如果模板没变就沿用当前状态，变了就等城市分区战初始化（`campaign_type: 3` 或「初始化城市分区」会按这些定义补状态）。
+- `[]` = 去掉这颗星的全部分区。`regions` 优先于 `copyRegionsFrom`。`validate.py` 检查：定义重复、编号不是 0..n-1、状态行没有定义、血量超上限、字段不是整数。
+
+```json
+{"index": 4, "mode": "override", "regions": [
+  {"settingsHash": 579852265, "label": "我的工厂城"},
+  {"settingsHash": 3380242454, "status": {"owner": 3, "health": 1000000, "isAvailable": true, "availabilityFactor": 1}}
+]}
+```
+
+**做不到的：**
+- 起新名字：名字由客户端按分区 settingsHash 查出来，`label` 只在面板显示。
+- 指定地面位置、造全新的城市或工厂：位置和外观都在客户端模板里，要改客户端（mod）。
+- 确认某个 hash 是“工厂”模板：本机没有 369 行模板和 hash 的对照表。
+
+**未验证：** 游戏会不会显示搬到别的星上的分区、超过 8 个会怎样、目录外的 hash 会怎样、flags 的含义、HellForge 下分区战是否正常。
 
 ## 8. HellForge 源码核查结论（SkyeShade/HellForge main @4526d16）
 

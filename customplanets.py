@@ -26,6 +26,15 @@ Config entry (all keys optional except index; integers stay integers):
   health           int    Status health (new default maxHealth)
   regenPerSecond   number Status regen (new default 4.1666665, the official common value)
   copyRegionsFrom  int    copy that planet's WarInfo planetRegions definitions (cities) to this one
+  regions          [obj]  replace this planet's city regions (WarInfo.planetRegions definitions, and the
+                          Status.planetRegions rows of this planet). regionIndex = position in the list.
+                          Each item: settingsHash (int, the client region template; reuse an official
+                          one), regionSize 0..3, maxHealth, flags, damageMultiplier (defaults copied from
+                          an official region with the same settingsHash), label (panel only, never sent),
+                          status {owner 1..4, health, regenPerSecond, isAvailable, availabilityFactor}
+                          (optional: without it the slot keeps the live Status row if the slot still has
+                          the same template, otherwise it has no Status row until a city campaign
+                          initialises it). [] = no regions. Overrides copyRegionsFrom.
 """
 
 from __future__ import annotations
@@ -42,7 +51,17 @@ OWNERS = (1, 2, 3, 4)
 MODES = ("new", "override")
 KEYS = ("index", "mode", "label", "settingsHash", "planetNameId32", "planetBiomeId32", "position", "hidden",
         "unreachable", "sector", "waypoints", "maxHealth", "initialOwner", "disabled", "owner", "health",
-        "regenPerSecond", "copyRegionsFrom", "note")
+        "regenPerSecond", "copyRegionsFrom", "regions", "note")
+
+# WarInfo.planetRegions regionSize (community API labels); official war 801 uses only these four.
+REGION_SIZES = {0: "Settlement", 1: "Town", 2: "City", 3: "MegaCity"}
+REGION_SIZES_ZH = {0: "聚落", 1: "小镇", 2: "城市", 3: "巨型城市"}
+# Most common official maxHealth per size (war 801: 100000/200000/400000/600000).
+REGION_DEFAULT_HEALTH = {0: 100000, 1: 200000, 2: 400000, 3: 600000}
+REGION_DEFAULT_DAMAGE = 1.5
+MAX_REGIONS = 32
+REGION_KEYS = ("settingsHash", "regionSize", "maxHealth", "flags", "damageMultiplier", "label", "status")
+REGION_STATUS_KEYS = ("owner", "health", "regenPerSecond", "isAvailable", "availabilityFactor")
 
 # Terrain templates (client planet_data rows) without a war index, from HD2-Host-Operations
 # src/catalog_data.c generated for game build 25480438. Names from hd2-datamined PLANET-INDEX-26088801
@@ -162,7 +181,120 @@ def normalize(raw: Any, base_indices: set[int] | None = None) -> dict:
         if not _is_int(raw["copyRegionsFrom"]) or raw["copyRegionsFrom"] == idx:
             raise ValueError("copyRegionsFrom 必须是另一颗星的编号")
         out["copyRegionsFrom"] = raw["copyRegionsFrom"]
+    if "regions" in raw:
+        out["regions"] = normalize_regions(raw["regions"])
     return out
+
+
+def normalize_regions(raw: Any) -> list[dict]:
+    """Validate a "regions" list (Chinese ValueError). Keeps integers as integers."""
+    if not isinstance(raw, list):
+        raise ValueError("regions 必须是列表")
+    if len(raw) > MAX_REGIONS:
+        raise ValueError(f"一颗星最多 {MAX_REGIONS} 个分区（官方最多 8 个）")
+    out = []
+    for n, item in enumerate(raw):
+        where = f"分区 {n}："
+        if not isinstance(item, dict):
+            raise ValueError(where + "必须是对象")
+        unknown = set(item) - set(REGION_KEYS)
+        if unknown:
+            raise ValueError(where + "未知字段 " + "、".join(sorted(unknown)))
+        r: dict = {}
+        h = item.get("settingsHash")
+        if not _is_int(h) or not 0 < h <= U32:
+            raise ValueError(where + "settingsHash 必须是 1..4294967295 的整数（分区模板）")
+        r["settingsHash"] = h
+        if "regionSize" in item:
+            if not _is_int(item["regionSize"]) or item["regionSize"] not in REGION_SIZES:
+                raise ValueError(where + "regionSize 必须是 0..3（聚落 / 小镇 / 城市 / 巨型城市）")
+            r["regionSize"] = item["regionSize"]
+        if "maxHealth" in item:
+            if not _is_int(item["maxHealth"]) or not 2 <= item["maxHealth"] <= 2**31 - 1:
+                raise ValueError(where + "maxHealth 必须是 2..2147483647 的整数")
+            r["maxHealth"] = item["maxHealth"]
+        if "flags" in item:
+            if not _is_int(item["flags"]) or not 0 <= item["flags"] <= U32:
+                raise ValueError(where + "flags 必须是非负整数")
+            r["flags"] = item["flags"]
+        if "damageMultiplier" in item:
+            if not _is_num(item["damageMultiplier"]) or not 0 < item["damageMultiplier"] <= 100:
+                raise ValueError(where + "damageMultiplier 必须是 0..100 的数")
+            r["damageMultiplier"] = item["damageMultiplier"]
+        if "label" in item:
+            if not isinstance(item["label"], str) or len(item["label"]) > 120:
+                raise ValueError(where + "label 必须是 120 字以内的文字")
+            if item["label"].strip():
+                r["label"] = item["label"].strip()
+        if "status" in item and item["status"] is not None:
+            st = item["status"]
+            if not isinstance(st, dict) or set(st) - set(REGION_STATUS_KEYS):
+                raise ValueError(where + "status 只能有 " + "、".join(REGION_STATUS_KEYS))
+            o: dict = {}
+            if "owner" in st:
+                if not _is_int(st["owner"]) or st["owner"] not in OWNERS:
+                    raise ValueError(where + "status.owner 必须是 1..4")
+                o["owner"] = st["owner"]
+            if "health" in st:
+                if not _is_int(st["health"]) or not 0 <= st["health"] <= 2**31 - 1:
+                    raise ValueError(where + "status.health 必须是非负整数")
+                if "maxHealth" in r and st["health"] > r["maxHealth"]:
+                    raise ValueError(where + "status.health 不能超过 maxHealth")
+                o["health"] = st["health"]
+            if "regenPerSecond" in st:
+                if not _is_num(st["regenPerSecond"]) or st["regenPerSecond"] < 0:
+                    raise ValueError(where + "status.regenPerSecond 必须是非负数")
+                o["regenPerSecond"] = st["regenPerSecond"]
+            if "isAvailable" in st:
+                if not isinstance(st["isAvailable"], bool):
+                    raise ValueError(where + "status.isAvailable 必须是 true/false")
+                o["isAvailable"] = st["isAvailable"]
+            if "availabilityFactor" in st:
+                if not _is_num(st["availabilityFactor"]) or not 0 <= st["availabilityFactor"] <= 1:
+                    raise ValueError(where + "status.availabilityFactor 必须是 0..1")
+                o["availabilityFactor"] = st["availabilityFactor"]
+            r["status"] = o
+        out.append(r)
+    return out
+
+
+def region_templates(info: dict) -> dict[int, dict]:
+    """settingsHash -> first official region definition using it (defaults for new regions)."""
+    out: dict[int, dict] = {}
+    for r in info.get("planetRegions") or []:
+        if isinstance(r, dict) and _is_int(r.get("settingsHash")) and r["settingsHash"] not in out:
+            out[r["settingsHash"]] = r
+    return out
+
+
+def build_regions(idx: int, specs: list[dict], templates: dict[int, dict], lines: list[str]) -> tuple[list[dict], list[dict]]:
+    """(WarInfo definitions, Status rows) for one planet from normalized specs."""
+    defs, rows = [], []
+    for n, spec in enumerate(specs):
+        tpl = templates.get(spec["settingsHash"]) or {}
+        size = spec.get("regionSize", tpl.get("regionSize"))
+        if size is None:
+            size = 2
+            lines.append(f"分区 {n}：settingsHash {spec['settingsHash']} 不是官方分区模板，又没填 regionSize，按城市（2）处理")
+        max_health = spec.get("maxHealth", tpl.get("maxHealth") if tpl.get("regionSize") == size and _is_int(tpl.get("maxHealth"))
+                              else REGION_DEFAULT_HEALTH.get(size, 400000))
+        d = {"planetIndex": idx, "regionIndex": n, "settingsHash": spec["settingsHash"], "maxHealth": max_health,
+             "regionSize": size, "flags": spec.get("flags", tpl.get("flags", 0)),
+             "damageMultiplier": spec.get("damageMultiplier", tpl.get("damageMultiplier", REGION_DEFAULT_DAMAGE))}
+        defs.append(d)
+        st = spec.get("status")
+        if st is not None:
+            rows.append({"planetIndex": idx, "regionIndex": n, "owner": st.get("owner", 1),
+                         "health": min(st.get("health", max_health), max_health),
+                         # official Status spells this field "regerPerSecond"
+                         "regerPerSecond": st.get("regenPerSecond", 0),
+                         "availabilityFactor": st.get("availabilityFactor", 1),
+                         "isAvailable": st.get("isAvailable", True), "players": 0})
+    if not templates or any(s["settingsHash"] not in templates for s in specs):
+        unknown = [str(s["settingsHash"]) for s in specs if s["settingsHash"] not in templates]
+        if unknown:
+            lines.append("这些分区 settingsHash 不在官方 WarInfo 里（客户端可能没有这个模板）：" + "、".join(unknown))
+    return defs, rows
 
 
 def normalize_list(raw: Any, base_indices: set[int] | None = None) -> list[dict]:
@@ -218,6 +350,7 @@ def apply(info: dict, status: dict, raw_entries: Any) -> tuple[dict[int, list[st
         valid.append(entry)
     all_indices = base_indices | applied
     region_src = [r for r in info.get("planetRegions") or [] if isinstance(r, dict)]
+    templates = region_templates(info)
     for entry in valid:
         idx = entry["index"]
         lines = notes.setdefault(idx, [])
@@ -280,7 +413,34 @@ def apply(info: dict, status: dict, raw_entries: Any) -> tuple[dict[int, list[st
                 lines.append("waypoints 指向不存在的星球，已去掉：" + "、".join("#" + str(w) for w in missing))
             pinfo["waypoints"] = [w for w in entry["waypoints"] if w in all_indices]
         src = entry.get("copyRegionsFrom")
-        if _is_int(src):
+        if "regions" in entry:
+            if _is_int(src):
+                lines.append(f"同时设置了 regions 和 copyRegionsFrom：用 regions，没有从 #{src} 复制")
+            defs, srows = build_regions(idx, entry["regions"], templates, lines)
+            old_defs = {r.get("regionIndex"): r for r in info.get("planetRegions") or []
+                        if isinstance(r, dict) and r.get("planetIndex") == idx}
+            info["planetRegions"] = [r for r in info.get("planetRegions") or []
+                                     if not (isinstance(r, dict) and r.get("planetIndex") == idx)] + defs
+            old = status.get("planetRegions")
+            dropped = [r for r in old or [] if isinstance(r, dict) and r.get("planetIndex") == idx]
+            # A region without "status" keeps the live Status row of the same slot when the slot still
+            # holds the same template (so editing one city does not freeze or wipe the others).
+            written = {r["regionIndex"] for r in srows}
+            for r in dropped:
+                ri = r.get("regionIndex")
+                if ri in written or not _is_int(ri) or ri >= len(defs):
+                    continue
+                if (old_defs.get(ri) or {}).get("settingsHash") == defs[ri]["settingsHash"]:
+                    keep = copy.deepcopy(r)
+                    if _is_int(keep.get("health")) and keep["health"] > defs[ri]["maxHealth"]:
+                        keep["health"] = defs[ri]["maxHealth"]
+                    srows.append(keep)
+            srows.sort(key=lambda r: r["regionIndex"])
+            status["planetRegions"] = [r for r in old or [] if not (isinstance(r, dict) and r.get("planetIndex") == idx)] + srows
+            if dropped and len(dropped) != len(srows):
+                lines.append(f"分区已按设置重写：原来 {len(dropped)} 条分区状态换成 {len(srows)} 条")
+            lines.append(f"自定义城市分区 {len(defs)} 个（名字、外观、位置由客户端按分区 settingsHash 决定；游戏内效果未经实测）")
+        elif _is_int(src):
             own = [r for r in info.get("planetRegions") or [] if isinstance(r, dict) and r.get("planetIndex") == idx]
             donor = [r for r in region_src if r.get("planetIndex") == src]
             if own:

@@ -156,6 +156,48 @@ def planet_checks(snapshot: dict) -> list[str]:
     extra = sorted(i for i in by_row if i not in known and _is_int(i))
     if extra:
         notes.append("error: planetStatus has planets missing from planetInfos: " + ", ".join(map(str, extra)))
+    notes.extend(region_checks(info, status, known))
+    return notes
+
+
+def region_checks(info: dict, status: dict, known: set) -> list[str]:
+    """WarInfo.planetRegions (definitions) vs Status.planetRegions (state); custom regions write both."""
+    notes: list[str] = []
+    defs: dict[tuple, dict] = {}
+    for r in info.get("planetRegions") or []:
+        if not isinstance(r, dict):
+            notes.append("error: a WarInfo planetRegions row is not an object")
+            continue
+        bad = [k for k in ("planetIndex", "regionIndex", "settingsHash", "maxHealth", "regionSize", "flags") if not _is_int(r.get(k))]
+        if bad:
+            notes.append(f"error: WarInfo planetRegion {r.get('planetIndex')}/{r.get('regionIndex')} non-integer {bad}")
+            continue
+        key = (r["planetIndex"], r["regionIndex"])
+        if key in defs:
+            notes.append(f"error: duplicate WarInfo planetRegion {key}")
+        defs[key] = r
+        if r["planetIndex"] not in known:
+            notes.append(f"error: WarInfo planetRegion {key} on unknown planet")
+        if r["regionSize"] not in (0, 1, 2, 3):
+            notes.append(f"warning: WarInfo planetRegion {key} regionSize {r['regionSize']} (official uses 0..3)")
+    by_planet: dict = {}
+    for (pi, ri) in defs:
+        by_planet.setdefault(pi, []).append(ri)
+    for pi, idx in by_planet.items():
+        if sorted(idx) != list(range(len(idx))):
+            notes.append(f"warning: planet {pi} regionIndex not 0..{len(idx) - 1}: {sorted(idx)}")
+    for r in status.get("planetRegions") or []:
+        if not isinstance(r, dict):
+            continue
+        key = (r.get("planetIndex"), r.get("regionIndex"))
+        d = defs.get(key)
+        if d is None:
+            notes.append(f"warning: Status planetRegion {key} has no WarInfo definition")
+            continue
+        if not _is_int(r.get("owner")) or not _is_int(r.get("health")):
+            notes.append(f"error: Status planetRegion {key} lacks integer owner/health")
+        elif r["health"] > d["maxHealth"]:
+            notes.append(f"warning: Status planetRegion {key} health {r['health']} > maxHealth {d['maxHealth']}")
     return notes
 
 

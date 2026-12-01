@@ -221,7 +221,28 @@
             <ul id="cMsgs" class="cmsgs"></ul>
           </div>
           <div id="cRegions" class="cregions hidden"></div>
-          <p class="hint cregion-help">城市的数量、布局和 settingsHash 来自官方 WarInfo 定义，位置和外观由游戏客户端按模板决定。本服务不能在球面上钉坐标，也不能给没有原生定义的星球加城市。「初始化/开放分区」只改 Status（归属、血量、是否可进入）；保存后 HellForge 约 1 分钟拉一次快照，游戏约 1 分钟问一次 Status，不必重启游戏也能在银河地图上看到这些状态变化。进行中的任务地图是否跟着变，未经游戏内验证。</p>
+          <p class="hint cregion-help">城市的数量、布局和 settingsHash 来自官方 WarInfo 定义，位置和外观由游戏客户端按模板决定。本服务不能在球面上钉坐标；增删城市请用下面的「城市分区（编辑）」（只能复用已有分区模板）。「初始化/开放分区」只改 Status（归属、血量、是否可进入）；保存后 HellForge 约 1 分钟拉一次快照，游戏约 1 分钟问一次 Status，不必重启游戏也能在银河地图上看到这些状态变化。进行中的任务地图是否跟着变，未经游戏内验证。</p>
+        </div>
+        <div id="pReg" class="campbox regbox">
+          <div class="camphead"><h3>城市分区（编辑）</h3><span id="rState" class="hint"></span></div>
+          <div class="cgrid">
+            <label class="wide">分区模板（官方 211 个） <select id="rTpl"></select></label>
+            <label>筛选 <input id="rTplFilter" type="search" placeholder="名字、星球、巨型城市、FOUNDRY…"></label>
+            <div class="rbtns"><button id="btnRegAdd" class="small">添加这个分区</button></div>
+            <label class="wide">整颗复制自 <select id="rCopy"></select></label>
+            <div class="rbtns"><button id="btnRegCopy" class="small">追加这颗星的全部分区</button></div>
+            <label>手填 settingsHash <input id="rHash" inputmode="numeric" placeholder="官方目录外=实验"></label>
+            <label>规格 <select id="rSize"><option value="3">巨型城市</option><option value="2" selected>城市</option><option value="1">小镇</option><option value="0">聚落</option></select></label>
+            <div class="rbtns"><button id="btnRegAddHash" class="small">按 hash 添加</button></div>
+          </div>
+          <div id="rTable"></div>
+          <ul id="rMsgs" class="cmsgs"></ul>
+          <div class="row rbar">
+            <button id="btnRegSave" class="primary small">保存分区</button>
+            <button id="btnRegUndo" class="small">撤销未保存</button>
+            <button id="btnRegReset" class="small danger">恢复底图分区</button>
+          </div>
+          <p class="hint">分区写进 WarInfo.planetRegions（定义）和 Status.planetRegions（状态），regionIndex 按列表顺序 0、1、2…。名字、外观、地面位置由客户端按分区 settingsHash 的模板决定，服务器只能挑选已有模板（复制官方分区），不能起新名字或指定位置；「面板备注」只在面板里显示。「状态：保留」= 同一格模板没变时沿用当前状态，否则等城市分区战初始化。游戏内效果【未经实测】。</p>
         </div>
         <h3>当前效果 <span id="pCount" class="count"></span></h3>
         <div id="pEffects" class="chips"></div>

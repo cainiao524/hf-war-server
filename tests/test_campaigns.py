@@ -50,7 +50,7 @@ def make_data_dir(tmp: Path) -> Path:
     (data / "official").mkdir(parents=True)
     shutil.copy(ROOT / "data" / "war-data.json", data / "war-data.json")
     shutil.copy(ROOT / "data" / "official" / "galactic-war-effects.json", data / "official" / "galactic-war-effects.json")
-    for name in ("effects-catalog-zh.csv", "planet-names.json"):
+    for name in ("effects-catalog-zh.csv", "planet-names.json", "planet-region-names.json", "terrains.json"):
         if (ROOT / "data" / name).is_file():
             shutil.copy(ROOT / "data" / name, data / name)
     (data / "official" / "status.json").write_text(json.dumps(STATUS), encoding="utf-8")
@@ -412,7 +412,7 @@ class TestAdminHttp(Case):
         cat = {e["id"]: e for e in admin.load_catalog(ROOT / "data", self.war.definitions)}
         self.assertTrue(all("risk" not in e for e in cat.values()))
         if 1406 in cat:
-            self.assertEqual(cat[1406]["group"], "星球环境与通路")
+            self.assertEqual(cat[1406]["group"], "寂域")
             self.assertEqual(cat[1406]["zh"], "寂域内部星球")
 
     def call(self, method: str, path: str, body=None, token=TOKEN, origin=None):
