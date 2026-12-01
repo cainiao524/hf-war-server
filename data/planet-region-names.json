@@ -1,0 +1,853 @@
+{
+  "comment": "Official WarInfo planetRegions settingsHash → community/API city name and size label. Positions are not in the war API.",
+  "sizes": {
+    "0": "Settlement",
+    "1": "Town",
+    "2": "City",
+    "3": "MegaCity"
+  },
+  "sizes_zh": {
+    "0": "聚落",
+    "1": "小镇",
+    "2": "城市",
+    "3": "巨型城市"
+  },
+  "names": {
+    "4196558004": {
+      "en": "EAGLEOPOLIS",
+      "size": "MegaCity"
+    },
+    "3958784315": {
+      "en": "ADMINISTRATIVE CENTER 02",
+      "size": "MegaCity"
+    },
+    "1199462527": {
+      "en": "REMEMBRANCE",
+      "size": "MegaCity"
+    },
+    "391918492": {
+      "en": "YORK SUPREME",
+      "size": "MegaCity"
+    },
+    "502504685": {
+      "en": "PORT MERCY",
+      "size": "MegaCity"
+    },
+    "1750980320": {
+      "en": "PROSPERITY CITY",
+      "size": "MegaCity"
+    },
+    "550918906": {
+      "en": "EQUALITY-ON-SEA",
+      "size": "MegaCity"
+    },
+    "3455315905": {
+      "en": "NEW COB",
+      "size": "Town"
+    },
+    "518148662": {
+      "en": "GENE",
+      "size": "Settlement"
+    },
+    "2775422932": {
+      "en": "STARPASS",
+      "size": "City"
+    },
+    "2557369266": {
+      "en": "OTARU'S PLEDGE",
+      "size": "Town"
+    },
+    "3540948886": {
+      "en": "XIAMEN ANEW",
+      "size": "City"
+    },
+    "991650372": {
+      "en": "MUNITION CITY",
+      "size": "Town"
+    },
+    "1239520232": {
+      "en": "NEW HOPE CITY",
+      "size": "MegaCity"
+    },
+    "1954453569": {
+      "en": "SCARLET HAVEN",
+      "size": "Town"
+    },
+    "1451291824": {
+      "en": "EDWARD'S GRAVE",
+      "size": "Town"
+    },
+    "311758306": {
+      "en": "LIGHT-OF-LIBERTY",
+      "size": "MegaCity"
+    },
+    "1178227778": {
+      "en": "KURRI KURRI",
+      "size": "Settlement"
+    },
+    "3116199682": {
+      "en": "ANNWN",
+      "size": "Town"
+    },
+    "3175334400": {
+      "en": "AGARTHA",
+      "size": "MegaCity"
+    },
+    "718092071": {
+      "en": "PROMINENCE",
+      "size": "MegaCity"
+    },
+    "27836851": {
+      "en": "NEW YEARNING CITY",
+      "size": "MegaCity"
+    },
+    "3205582835": {
+      "en": "ACCOUNTANT GRAEBER",
+      "size": "Town"
+    },
+    "1201038992": {
+      "en": "BEACHVIEW",
+      "size": "Settlement"
+    },
+    "334066640": {
+      "en": "THE VILLAS",
+      "size": "City"
+    },
+    "491224618": {
+      "en": "NEW ALEXANDRIA",
+      "size": "MegaCity"
+    },
+    "2849889311": {
+      "en": "LUXE POINT",
+      "size": "Settlement"
+    },
+    "2106184075": {
+      "en": "SHADY OAKS",
+      "size": "Town"
+    },
+    "1543050297": {
+      "en": "DOSTOINSTVO",
+      "size": "City"
+    },
+    "2180989349": {
+      "en": "GRACIOUS LIBERTY",
+      "size": "Town"
+    },
+    "1063822606": {
+      "en": "LUSCIOUS LIBERTY",
+      "size": "City"
+    },
+    "3385219022": {
+      "en": "COUNCILLOR RORA",
+      "size": "City"
+    },
+    "1193052974": {
+      "en": "NEW ASPIRATION CITY",
+      "size": "MegaCity"
+    },
+    "1415969325": {
+      "en": "BRAWFERMLAND",
+      "size": "Town"
+    },
+    "832046850": {
+      "en": "NEW ABERDEEN",
+      "size": "MegaCity"
+    },
+    "2006541056": {
+      "en": "SAORSA GLEN",
+      "size": "MegaCity"
+    },
+    "1028801816": {
+      "en": "LEMURIA RISING",
+      "size": "City"
+    },
+    "3634134154": {
+      "en": "PIONEER'S DREAM",
+      "size": "City"
+    },
+    "1762725992": {
+      "en": "BASE CAMP 8",
+      "size": "MegaCity"
+    },
+    "3849073717": {
+      "en": "PILOT'S BERTH",
+      "size": "City"
+    },
+    "2098963156": {
+      "en": "PLETHORA",
+      "size": "Town"
+    },
+    "1428185423": {
+      "en": "ANTBOOT",
+      "size": "City"
+    },
+    "4221006651": {
+      "en": "SCHOLAR'S MOOR",
+      "size": "Town"
+    },
+    "484247622": {
+      "en": "BLESTRAIL",
+      "size": "Town"
+    },
+    "3066706899": {
+      "en": "HILDOARA CENTRAL",
+      "size": "MegaCity"
+    },
+    "511490869": {
+      "en": "PORUGU",
+      "size": "City"
+    },
+    "2491531357": {
+      "en": "PADOSAN",
+      "size": "MegaCity"
+    },
+    "119875523": {
+      "en": "RECON HEIGHTS",
+      "size": "Settlement"
+    },
+    "586167831": {
+      "en": "SILO A",
+      "size": "Town"
+    },
+    "3054618608": {
+      "en": "VOTER'S FALLOW",
+      "size": "City"
+    },
+    "16522331": {
+      "en": "FARMHANDSTOWN",
+      "size": "Town"
+    },
+    "167295516": {
+      "en": "FORT BOUNTY",
+      "size": "Settlement"
+    },
+    "4275209727": {
+      "en": "FUTURIA",
+      "size": "MegaCity"
+    },
+    "316170794": {
+      "en": "FORTITUDE",
+      "size": "Settlement"
+    },
+    "3921926208": {
+      "en": "FREEDOM'S TORCH",
+      "size": "Settlement"
+    },
+    "281317935": {
+      "en": "FEARLESS HOLLOW",
+      "size": "Settlement"
+    },
+    "3034375188": {
+      "en": "FROSTOWN",
+      "size": "MegaCity"
+    },
+    "1032709433": {
+      "en": "LIL'OME",
+      "size": "Settlement"
+    },
+    "1161134727": {
+      "en": "LLANFAIRPWLLGWYNGYLLGOGERYCHWYRNDROBWLLLLANTYSILIOGOGOGOCH II",
+      "size": "City"
+    },
+    "4151302370": {
+      "en": "CLE ELUM REDIVIVA",
+      "size": "Town"
+    },
+    "649934138": {
+      "en": "LAELIA",
+      "size": "MegaCity"
+    },
+    "1097134956": {
+      "en": "PORTE LIBERTÉ",
+      "size": "Town"
+    },
+    "1702672301": {
+      "en": "UNDERVATTEN",
+      "size": "Settlement"
+    },
+    "770916674": {
+      "en": "NEW KATHMANDU",
+      "size": "Town"
+    },
+    "3147829923": {
+      "en": "PO'S RAVENNA",
+      "size": "City"
+    },
+    "706797536": {
+      "en": "PEOPLE'S HAND",
+      "size": "Town"
+    },
+    "2184145680": {
+      "en": "TOPSOIL",
+      "size": "Town"
+    },
+    "2126832849": {
+      "en": "HUMAN WILL",
+      "size": "City"
+    },
+    "1713282699": {
+      "en": "REBELSGRAVE",
+      "size": "Settlement"
+    },
+    "438247765": {
+      "en": "REFORMED-BY-TRUTH",
+      "size": "City"
+    },
+    "3363260441": {
+      "en": "OBEDIENCE",
+      "size": "City"
+    },
+    "1897395642": {
+      "en": "GRAFSART",
+      "size": "City"
+    },
+    "3626214155": {
+      "en": "GRAFSWALLIT",
+      "size": "Settlement"
+    },
+    "3851016682": {
+      "en": "GRAFSEAD",
+      "size": "MegaCity"
+    },
+    "3263317504": {
+      "en": "RESPITE",
+      "size": "City"
+    },
+    "2507971325": {
+      "en": "MALLSTRIP NODES",
+      "size": "Town"
+    },
+    "2591044773": {
+      "en": "BIRTH",
+      "size": "City"
+    },
+    "4187567384": {
+      "en": "NYA SKELLEFTEA",
+      "size": "City"
+    },
+    "687069999": {
+      "en": "ÖDESHÖGRE",
+      "size": "Settlement"
+    },
+    "1123715107": {
+      "en": "GOTHENBURG III",
+      "size": "City"
+    },
+    "2231267715": {
+      "en": "VANQUISHMENT",
+      "size": "Settlement"
+    },
+    "1954581243": {
+      "en": "FREECREST",
+      "size": "City"
+    },
+    "2788606019": {
+      "en": "RESILIENCE",
+      "size": "Town"
+    },
+    "539875676": {
+      "en": "HOT GATES",
+      "size": "City"
+    },
+    "2143424881": {
+      "en": "CONVENIENCE",
+      "size": "Town"
+    },
+    "2895050350": {
+      "en": "FIREFLY MEADOWS",
+      "size": "City"
+    },
+    "873382628": {
+      "en": "BLACKVEIN MINES",
+      "size": "Settlement"
+    },
+    "1365889454": {
+      "en": "BENEVOLENCE",
+      "size": "Town"
+    },
+    "763067932": {
+      "en": "ANNE'S VIGIL",
+      "size": "Town"
+    },
+    "2033316867": {
+      "en": "BATU BELIG",
+      "size": "City"
+    },
+    "2903117961": {
+      "en": "EAGLEMOUNT",
+      "size": "Town"
+    },
+    "3900513024": {
+      "en": "VÁHTJER",
+      "size": "Settlement"
+    },
+    "4038285524": {
+      "en": "MALMBERGET",
+      "size": "MegaCity"
+    },
+    "4179557814": {
+      "en": "HAERSTVIK",
+      "size": "Town"
+    },
+    "2057457464": {
+      "en": "LOKAHEIM",
+      "size": "Town"
+    },
+    "189783404": {
+      "en": "PSEUDOTOPIA",
+      "size": "Town"
+    },
+    "3342476592": {
+      "en": "FAMEWOLF PEAK",
+      "size": "MegaCity"
+    },
+    "3924472281": {
+      "en": "CHATOYANT",
+      "size": "City"
+    },
+    "3263074211": {
+      "en": "CARBONDALE",
+      "size": "Town"
+    },
+    "3090254958": {
+      "en": "PERIWINKLE MILLS",
+      "size": "City"
+    },
+    "1050611219": {
+      "en": "BUJU",
+      "size": "City"
+    },
+    "324613052": {
+      "en": "DEMOCRACY ALWAYS",
+      "size": "Settlement"
+    },
+    "855833074": {
+      "en": "ERIDANI",
+      "size": "City"
+    },
+    "559843220": {
+      "en": "CURRENCY",
+      "size": "Town"
+    },
+    "1578230839": {
+      "en": "NEW NEWTONVILLE",
+      "size": "City"
+    },
+    "2762012044": {
+      "en": "OL' OLDHAM",
+      "size": "City"
+    },
+    "2634421583": {
+      "en": "TIMELY",
+      "size": "Town"
+    },
+    "1872830438": {
+      "en": "APPROVAL CITY",
+      "size": "City"
+    },
+    "1978368732": {
+      "en": "OLD BRANCH",
+      "size": "City"
+    },
+    "3106360883": {
+      "en": "TRAITOR'S END",
+      "size": "Settlement"
+    },
+    "2547946895": {
+      "en": "STRENGTH",
+      "size": "City"
+    },
+    "755864726": {
+      "en": "GREATER STOROUSE",
+      "size": "Town"
+    },
+    "2258293610": {
+      "en": "NEW STOROUSE",
+      "size": "Town"
+    },
+    "3006088005": {
+      "en": "SHED",
+      "size": "Town"
+    },
+    "476417027": {
+      "en": "FREE TRADE",
+      "size": "MegaCity"
+    },
+    "1023474728": {
+      "en": "KESUMA",
+      "size": "Town"
+    },
+    "2696938432": {
+      "en": "UNGU",
+      "size": "City"
+    },
+    "1344426011": {
+      "en": "NO COMPOUND",
+      "size": "Settlement"
+    },
+    "4127238767": {
+      "en": "FILIBUSTER",
+      "size": "MegaCity"
+    },
+    "2876102528": {
+      "en": "PERMACURIS",
+      "size": "City"
+    },
+    "1143862620": {
+      "en": "HANGAR 6",
+      "size": "City"
+    },
+    "1338066975": {
+      "en": "WORKSONG",
+      "size": "Town"
+    },
+    "3896987202": {
+      "en": "SEVERITY",
+      "size": "MegaCity"
+    },
+    "2919580452": {
+      "en": "NEW TOKYO",
+      "size": "MegaCity"
+    },
+    "2541292675": {
+      "en": "ASPEN HILLS",
+      "size": "City"
+    },
+    "2500124294": {
+      "en": "MEGACORPUS",
+      "size": "City"
+    },
+    "1761215575": {
+      "en": "EASTCLEFT",
+      "size": "City"
+    },
+    "4204734822": {
+      "en": "KINABATANGAN",
+      "size": "City"
+    },
+    "1725242014": {
+      "en": "DOWNPOUR",
+      "size": "City"
+    },
+    "741084747": {
+      "en": "EIGHTRINGS",
+      "size": "City"
+    },
+    "521454425": {
+      "en": "BROKER'S WEALTH",
+      "size": "City"
+    },
+    "2409136536": {
+      "en": "SAPPHIRE LAKE",
+      "size": "City"
+    },
+    "3188612954": {
+      "en": "FORT SANGUINE",
+      "size": "Settlement"
+    },
+    "1329166626": {
+      "en": "KNIGHT'S HONOR",
+      "size": "Settlement"
+    },
+    "1039071856": {
+      "en": "SEVENSEAL",
+      "size": "MegaCity"
+    },
+    "1230494439": {
+      "en": "UTOPIA VAREN",
+      "size": "Settlement"
+    },
+    "4121418923": {
+      "en": "HILJAISUUS",
+      "size": "Town"
+    },
+    "400630653": {
+      "en": "KALASATAMA",
+      "size": "City"
+    },
+    "1017291850": {
+      "en": "YDINKESKUSTA",
+      "size": "MegaCity"
+    },
+    "3732722501": {
+      "en": "EVOLUTION PLATS",
+      "size": "Settlement"
+    },
+    "3028191212": {
+      "en": "MAJOSYRI",
+      "size": "City"
+    },
+    "3841350324": {
+      "en": "QUASAR",
+      "size": "City"
+    },
+    "3647907388": {
+      "en": "ZENITH",
+      "size": "MegaCity"
+    },
+    "4051063223": {
+      "en": "SYCAMORE GARDENS",
+      "size": "Settlement"
+    },
+    "2332413862": {
+      "en": "KODIAK FALLS",
+      "size": "Town"
+    },
+    "3568007842": {
+      "en": "VOTING DISTRICT F-012357",
+      "size": "City"
+    },
+    "905823730": {
+      "en": "NEW DA NANG",
+      "size": "Town"
+    },
+    "1676064266": {
+      "en": "PHAM'S SITE",
+      "size": "Settlement"
+    },
+    "523284406": {
+      "en": "OLD CHEMLAND",
+      "size": "Town"
+    },
+    "3964263469": {
+      "en": "ALTONBURG",
+      "size": "Settlement"
+    },
+    "3067104866": {
+      "en": "ERSATZ",
+      "size": "City"
+    },
+    "314025568": {
+      "en": "PENSCEWT",
+      "size": "Town"
+    },
+    "2391484056": {
+      "en": "EAGLE'S LIKENESS",
+      "size": "Town"
+    },
+    "3185820932": {
+      "en": "CONSENSUS",
+      "size": "City"
+    },
+    "472831334": {
+      "en": "UNANIMITY",
+      "size": "City"
+    },
+    "874781515": {
+      "en": "UNISON",
+      "size": "City"
+    },
+    "3491570579": {
+      "en": "ON-EARSAHOU",
+      "size": "City"
+    },
+    "2519594311": {
+      "en": "CLOCKSTOP",
+      "size": "City"
+    },
+    "3212629027": {
+      "en": "MAGNITUDE",
+      "size": "City"
+    },
+    "3184875338": {
+      "en": "GENERATORSVILLE",
+      "size": "City"
+    },
+    "786867005": {
+      "en": "ADNAN",
+      "size": "City"
+    },
+    "660742724": {
+      "en": "SERENITY SUMMIT",
+      "size": "Town"
+    },
+    "3373033616": {
+      "en": "MORSKIE OKO",
+      "size": "Town"
+    },
+    "4028778105": {
+      "en": "CRYSTAL SLOPES",
+      "size": "City"
+    },
+    "1000010048": {
+      "en": "BUCU'S REST",
+      "size": "MegaCity"
+    },
+    "1501066740": {
+      "en": "LIFEBLOOD",
+      "size": "Settlement"
+    },
+    "829716394": {
+      "en": "REQUIEM",
+      "size": "Settlement"
+    },
+    "4162876257": {
+      "en": "DIVER'S REST",
+      "size": "Town"
+    },
+    "1878476075": {
+      "en": "TECHNOLOCKIA ALLATEED",
+      "size": "Settlement"
+    },
+    "3421372928": {
+      "en": "SONGGUO CUN",
+      "size": "Settlement"
+    },
+    "4087006817": {
+      "en": "XIN FUZHOU",
+      "size": "City"
+    },
+    "1199071894": {
+      "en": "PARRHESIA",
+      "size": "City"
+    },
+    "2853318855": {
+      "en": "ISEGORIA",
+      "size": "Town"
+    },
+    "3513777986": {
+      "en": "SEORAKSAN",
+      "size": "Settlement"
+    },
+    "3910908375": {
+      "en": "GYEONGSEONG",
+      "size": "Town"
+    },
+    "2541809256": {
+      "en": "QUASAR",
+      "size": "Settlement"
+    },
+    "3858818769": {
+      "en": "SYZYGY",
+      "size": "Town"
+    },
+    "2253802431": {
+      "en": "OLD DOVE",
+      "size": "Town"
+    },
+    "481340922": {
+      "en": "BRNO",
+      "size": "City"
+    },
+    "1121037205": {
+      "en": "NEW EAGLE",
+      "size": "MegaCity"
+    },
+    "3550784979": {
+      "en": "VILHELMINA DOROTHEA FREDRIKA",
+      "size": "City"
+    },
+    "974467043": {
+      "en": "MOGO PLAINS",
+      "size": "Town"
+    },
+    "1599927394": {
+      "en": "KALASATAMA PORT",
+      "size": "City"
+    },
+    "2024755529": {
+      "en": "HANDAKAS",
+      "size": "Town"
+    },
+    "2190098981": {
+      "en": "HAKU CITY",
+      "size": "City"
+    },
+    "452138560": {
+      "en": "BLIGHTSMURK",
+      "size": "Town"
+    },
+    "3510978126": {
+      "en": "ZONE 3",
+      "size": "City"
+    },
+    "1273177678": {
+      "en": "EXALT",
+      "size": "Town"
+    },
+    "3320001654": {
+      "en": "EAGLESTAR ETERNAL",
+      "size": "Settlement"
+    },
+    "2472296828": {
+      "en": "HOLL",
+      "size": "City"
+    },
+    "579852265": {
+      "en": "FOUNDRY",
+      "size": "MegaCity"
+    },
+    "1999301409": {
+      "en": "STEEL RESOLVE",
+      "size": "MegaCity"
+    },
+    "2936987719": {
+      "en": "FREEDOM ETERNAL",
+      "size": "Town"
+    },
+    "1468847276": {
+      "en": "NUOVA ROMA",
+      "size": "City"
+    },
+    "3036848565": {
+      "en": "SEQUIM",
+      "size": "City"
+    },
+    "4264188855": {
+      "en": "MIRAGE",
+      "size": "City"
+    },
+    "2563609963": {
+      "en": "DRYWELL",
+      "size": "MegaCity"
+    },
+    "4253491601": {
+      "en": "ONSEN",
+      "size": "Settlement"
+    },
+    "1061744043": {
+      "en": "GIRI",
+      "size": "Town"
+    },
+    "3878380748": {
+      "en": "SAPPORO",
+      "size": "Town"
+    },
+    "3311068219": {
+      "en": "GEMSTELLE GENERATOR",
+      "size": "Settlement"
+    },
+    "3380242454": {
+      "en": "TRANSCENDENCE",
+      "size": "MegaCity"
+    },
+    "2340207578": {
+      "en": "AUTONOMY",
+      "size": "Settlement"
+    },
+    "2735744233": {
+      "en": "STAR KIELD",
+      "size": "City"
+    },
+    "1512842277": {
+      "en": "OMNIPARITUS",
+      "size": "Town"
+    },
+    "2577020579": {
+      "en": "SOLIDARITET",
+      "size": "Settlement"
+    },
+    "1475859103": {
+      "en": "URSOOT NINE",
+      "size": "City"
+    },
+    "2634960640": {
+      "en": "LURZA",
+      "size": "Town"
+    },
+    "3404329179": {
+      "en": "CAMRAT FOR",
+      "size": "Town"
+    }
+  }
+}

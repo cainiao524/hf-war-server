@@ -1,0 +1,27 @@
+official/  (written by tools/refresh_official.py; bundled copy fetched 2026-12-01T02:01:59Z = 10:01:59 UTC+8)
+  status.json               GET https://api.live.prod.thehelldiversgame.com/api/WarSeason/801/Status
+  warinfo.json              GET .../api/WarSeason/801/WarInfo
+  galactic-war-effects.json GET .../api/WarSeason/GalacticWarEffects  (315 records, unmodified)
+  assignments.json          GET .../api/v2/Assignment/War/801
+  news.json                 GET .../api/NewsFeed/801
+  meta.json                 fetch time, counts, sources (written last)
+  Read-only public GETs, no login. Game data belongs to Arrowhead; used here for a private community server.
+
+war-data.json
+  From HellForge 0.5.0-beta (GPL-3.0), src/HellForge.LocalBackend/war-data.json
+  Public war 801 bodies imported from https://api.helldivers2.dev on 2026-10-14
+  (fetchedUtc 2026-10-14T07:47:00Z). The "frozen" base.
+
+galactic-war-effects.json
+  From HellForge 0.5.0-beta, src/HellForge.LocalBackend/galactic-war-effects.json
+  25 official type 40/71 subfaction definitions. Fallback only: used for an id the
+  official file lacks (none on 2026-12-01).
+
+effects-catalog-zh.csv
+  Lookup table (id, effectType, zh/en names, live planets, verification notes).
+  effectType / hashes / valueTypes / values: official API, verified 2026-12-01.
+  Names: CPV mapping table + community sources, NOT verified against game localisation.
+
+The old effect-definitions.json (155 CPV-derived records) is removed: those records had
+zeroed description hashes and some wrong flags/nameHash (e.g. 1430 flags 1, nameHash 0),
+and are superseded by the official 315.

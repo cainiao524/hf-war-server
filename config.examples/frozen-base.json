@@ -1,0 +1,8 @@
+{
+  "comment": "用 HellForge 自带 2026-10-14 冻结战况做底图（和 war.hf-mod.com 同源）。效果定义仍是官方完整 315 条。",
+  "base": "frozen",
+  "planets": [
+    { "index": 227, "name": "Seasse", "effects": [1408, 1407, 1373] },
+    { "index": 203, "name": "Menkent", "effects": [1303, 1310] }
+  ]
+}

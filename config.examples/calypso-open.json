@@ -1,0 +1,7 @@
+{
+  "comment": "Calypso (97)：官方挂着 1418 拒止/紧急跃迁 + 1190 不可到达，所以没有任务。这里去掉两条并交给虫族，服务器会自动补一条解放战役，让大家能去打。1418 在 HellForge 的 NoMissions 名单里，build 25480438 上 1418 未核实。",
+  "base": "official",
+  "planets": [
+    { "index": 97, "name": "Calypso", "owner": 2, "removeEffects": [1418, 1190], "effects": [1306, 1309] }
+  ]
+}

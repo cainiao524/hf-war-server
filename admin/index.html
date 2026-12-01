@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>HellForge 战争服务器 · 自定义星球</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/admin/app.css">
+</head>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas>
+<div class="nebula" aria-hidden="true"></div>
+<div id="login" class="login">
+  <form id="loginForm" class="card glass">
+    <h1>HellForge 战争服务器</h1>
+    <p>自定义星球后台。输入管理令牌（服务器环境变量 <code>HF_WAR_ADMIN_TOKEN</code>）。令牌只保存在本标签页。</p>
+    <input id="tokenInput" type="password" autocomplete="current-password" placeholder="管理令牌" required>
+    <button type="submit">登录</button>
+    <div id="loginErr" class="err"></div>
+    <button type="button" id="btnThemeLogin" class="ghost small">外观</button>
+  </form>
+</div>
+
+<div id="app" class="app hidden">
+  <header class="glass bar">
+    <div class="title">HellForge 战争服务器 · 自定义星球</div>
+    <div id="status" class="status"></div>
+    <div class="actions">
+      <label>底图 <select id="setBase"><option value="official">官方当前</option><option value="frozen">冻结 10-14</option></select></label>
+      <label>定义 <select id="setScope"><option value="all">全部发送</option><option value="used">仅用到的</option></select></label>
+      <label title="默认关闭。打开后生成快照时会按 CPV 规则补上成对的 type40/type71（例如 1244 会带上 1386，1413 会带上 1414；1414 在旧版 HF 上有风险）"><input id="setAutoPair" type="checkbox"> 自动补配对效果</label>
+      <button id="btnPreview">预览快照</button>
+      <button id="btnExport">导出配置</button>
+      <label class="btn">导入配置<input id="fileImport" type="file" accept="application/json,.json" hidden></label>
+      <button id="btnReload">刷新</button>
+      <button id="btnTheme" class="ghost" title="外观">外观</button>
+      <button id="btnLogout" class="ghost">退出</button>
+    </div>
+  </header>
+  <main>
+    <section class="left glass">
+      <div class="tabs"><button data-tab="list" class="on">列表</button><button data-tab="map">星图</button><button data-tab="orders">指令</button></div>
+      <div id="planetFilters" class="filters">
+        <input id="q" placeholder="搜索 编号 / 中文名 / 英文名 / 星区">
+        <select id="fOwner"><option value="">全部阵营</option><option value="1">超级地球</option><option value="2">虫族</option><option value="3">机器人</option><option value="4">光能者</option></select>
+        <label><input id="fMod" type="checkbox"> 已修改</label>
+        <label><input id="fEff" type="checkbox"> 有效果</label>
+        <label><input id="fCamp" type="checkbox"> 有战役</label>
+      </div>
+      <div id="ordersPane" class="orders-pane hidden">
+        <div class="order-settings">
+          <label><input id="oOfficialAsg" type="checkbox"> 附带官方指令</label>
+          <label><input id="oOfficialNews" type="checkbox"> 附带官方新闻</label>
+          <label><input id="oConfigFirst" type="checkbox"> 自定义排在前面</label>
+          <p id="oOfficialHint" class="hint"></p>
+        </div>
+        <div class="order-toolbar">
+          <button id="btnNewOrder" class="primary small">新建指令</button>
+        </div>
+        <div id="orderList" class="list"></div>
+      </div>
+      <div id="list" class="list"></div>
+      <div id="map" class="map hidden"><svg id="svg" viewBox="-1.1 -1.1 2.2 2.2" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="legend"><span class="o1">超级地球</span><span class="o2">虫族</span><span class="o3">机器人</span><span class="o4">光能者</span><span class="mod">已修改</span></div></div>
+    </section>
+    <section class="right glass">
+      <div id="empty" class="emptyhint">在左边选一颗星球。</div>
+      <div id="orderEmpty" class="emptyhint hidden">在左边选一条指令，或点「新建指令」。</div>
+      <div id="orderEditor" class="hidden">
+        <div class="phead">
+          <div><div id="oName" class="pname">新建指令</div><div id="oMeta" class="pmeta"></div></div>
+          <div class="pbtns">
+            <button id="btnSaveOrder" class="primary">保存指令</button>
+            <button id="btnUndoOrder" class="ghost">撤销未保存</button>
+            <button id="btnDeleteOrder" class="danger">删除</button>
+          </div>
+        </div>
+        <p class="helpbox" id="oHelp"></p>
+        <div class="cgrid">
+          <label>种类 <select id="oKind"></select></label>
+          <label>标题语言 <select id="oLang"><option value="zh">中文</option><option value="en">英文</option></select></label>
+          <label class="wide">标题 <input id="oTitle" maxlength="255" placeholder="留空则用该种类的默认标题"></label>
+          <label>期限（小时） <input id="oHours" type="number" min="1" max="720" step="1"></label>
+          <label>id32 <input id="oId32" inputmode="numeric" placeholder="保存时自动分配"></label>
+        </div>
+        <label class="block">简报 <textarea id="oBrief" rows="4" placeholder="玩家看到的说明"></textarea></label>
+        <label class="block">任务说明（可选） <input id="oTaskDesc" placeholder="守住型可留空，将填入官方那句到期控制说明"></label>
+        <h3>任务 <span id="oTaskCount" class="count"></span></h3>
+        <div class="order-templates">
+          <button type="button" class="small" data-tmpl="liberate">+ 解放星球</button>
+          <button type="button" class="small" data-tmpl="hold">+ 到期守住</button>
+          <button type="button" class="small" data-tmpl="defend" title="社区形状，未经官方 JSON 核实">+ 防守成功次数</button>
+          <button type="button" class="small" data-tmpl="kill">+ 击杀敌人</button>
+        </div>
+        <div id="oTasks" class="otasks"></div>
+        <h3>奖励（仅展示）</h3>
+        <p class="medalnote">HellForge 下战争级指令的勋章<strong>不会真正到账</strong>。游戏没有战争指令领取接口；这里的数量只显示在命令卡上。若要实发，需要另外发本机战争脚本邮件。</p>
+        <div class="cgrid">
+          <label>勋章数量 <input id="oMedals" type="number" min="0" max="10000" step="1"></label>
+          <label>flags <input id="oFlags" type="number" min="0" max="255" step="1" title="官方观察：解放多为 0，守住多为 1，击杀多为 2。不是种类区分位。"></label>
+        </div>
+        <div class="ctoggles">
+          <label><input id="oBriefing" type="checkbox"> 生成 globalEvent 简报弹窗（重要指令默认开；次要/机遇建议关）</label>
+          <label><input id="oNews" type="checkbox"> 配套一条新闻（Dispatch）</label>
+        </div>
+        <label class="block hidden" id="oNewsBox">新闻正文 <textarea id="oNewsMsg" rows="4"></textarea></label>
+      </div>
+      <div id="editor" class="hidden">
+        <div class="phead">
+          <div><div id="pName" class="pname"></div><div id="pMeta" class="pmeta"></div></div>
+          <div class="pbtns"><button id="btnSave" class="primary">保存</button><button id="btnUndo" class="ghost">撤销未保存</button><button id="btnReset" class="danger">重置为底图</button></div>
+        </div>
+        <div class="row"><label>归属 <select id="pOwner"></select></label><span id="pOwnerHint" class="hint"></span></div>
+        <div id="pCamp" class="campbox">
+          <div class="camphead">
+            <h3>战役</h3>
+            <label class="switch"><input id="cOn" type="checkbox"><span>自定义战役</span></label>
+            <span id="cLive" class="clive"></span>
+          </div>
+          <div id="cBody">
+            <div class="cgrid">
+              <label>类型 <select id="cType"><option value="0">标准解放</option><option value="3">城市分区</option><option value="4">防守</option></select></label>
+              <label>敌人阵营 <select id="cRace"><option value="0">自动推断</option><option value="2">虫族</option><option value="3">机器人</option><option value="4">光能者</option></select></label>
+              <label>任务数 <input id="cCount" type="number" min="1" max="1000" step="1"></label>
+            </div>
+            <div id="cDef" class="cgrid">
+              <label class="wide">进攻来源 <select id="cSrc"></select></label>
+              <label>时长（小时） <input id="cHours" type="number" min="1" max="168" step="1"></label>
+              <label>强度 <input id="cLevel" type="number" min="1" max="1000" step="1"><small id="cHp" class="hint"></small></label>
+              <label>防守任务数 <input id="cDCount" type="number" min="1" max="1000" step="1"></label>
+            </div>
+            <div class="ctoggles">
+              <label title="按 WarInfo 的原生分区定义补上分区（归属=敌人阵营）"><input id="cInit" type="checkbox"> 初始化城市分区</label>
+              <label title="把这颗星已有的分区设成可进入"><input id="cOpen" type="checkbox"> 开放分区</label>
+              <label title="CPV 强制开放：归属改成敌人阵营，星球血量为 0 时补到一半"><input id="cForce" type="checkbox"> 强制开放</label>
+              <button id="btnRestart" class="small hidden" title="忘掉这次防守的开始/到期时间，保存后重新计时">重新开始防守</button>
+            </div>
+            <ul id="cMsgs" class="cmsgs"></ul>
+          </div>
+          <div id="cRegions" class="cregions hidden"></div>
+          <p class="hint cregion-help">城市的数量、布局和 settingsHash 来自官方 WarInfo 定义，位置和外观由游戏客户端按模板决定。本服务不能在球面上钉坐标，也不能给没有原生定义的星球加城市。「初始化/开放分区」只改 Status（归属、血量、是否可进入）；保存后 HellForge 约 1 分钟拉一次快照，游戏约 1 分钟问一次 Status，不必重启游戏也能在银河地图上看到这些状态变化。进行中的任务地图是否跟着变，未经游戏内验证。</p>
+        </div>
+        <h3>当前效果 <span id="pCount" class="count"></span></h3>
+        <div id="pEffects" class="chips"></div>
+        <div id="pWarn" class="warn hidden"></div>
+        <h3>添加效果（目录 <span id="effTotal"></span> 条；也可直接输入任意 ID）</h3>
+        <div class="filters">
+          <input id="eq" placeholder="搜索 ID / 名称（例：腐蚀、虫窝、1408）">
+          <select id="eGroup"><option value="">全部分类</option></select>
+          <select id="eType"><option value="">全部类型</option></select>
+          <label><input id="eHideRisk" type="checkbox"> 隐藏风险 ID</label>
+        </div>
+        <div class="add-id">
+          <input id="eCustomId" inputmode="numeric" placeholder="任意效果 ID（目录外、重复都可以）">
+          <button id="btnAddId" type="button" class="small primary">添加此 ID</button>
+          <button id="btnAddPairs" type="button" class="small ghost" title="只补当前星球上已有词条缺失的另一半，不会在保存时自动发生">补上缺失的配对</button>
+        </div>
+        <div id="picker" class="picker"></div>
+      </div>
+    </section>
+  </main>
+  <div id="themePanel" class="glass pop hidden">
+    <div class="pophead"><b>外观</b><button id="themeClose" class="ghost">×</button></div>
+    <div class="seg" id="segMode"><button data-v="dark">深色</button><button data-v="light">浅色</button><button data-v="auto">跟随系统</button></div>
+    <div class="seg" id="segGlass"><button data-v="frosted">磨砂</button><button data-v="clear">通透</button></div>
+    <div class="accents" id="accents"></div>
+    <label class="row">自定义主题色 <input id="accentPick" type="color" value="#a78bfa"></label>
+    <label class="row"><input id="starsOn" type="checkbox" checked> 星空背景（动画）</label>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+  <dialog id="dlg"><div class="dlghead"><b id="dlgTitle"></b><button id="dlgClose" class="ghost">关闭</button></div><div id="dlgBody"></div></dialog>
+</div>
+<script src="/admin/app.js"></script>
+</body>
+</html>

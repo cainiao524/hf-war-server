@@ -1,0 +1,36 @@
+[Unit]
+Description=HellForge war server
+After=network.target
+Documentation=file:///opt/hf-war-server/README_zh.md
+
+[Service]
+Type=simple
+User=hfwar
+Group=hfwar
+WorkingDirectory=/opt/hf-war-server
+Environment=HF_WAR_BIND=127.0.0.1
+Environment=HF_WAR_PORT=5093
+Environment=HF_WAR_CONFIG=/opt/hf-war-server/config.json
+Environment=HF_WAR_DATA=/opt/hf-war-server/data
+Environment=HF_WAR_STATE=/opt/hf-war-server/data/state.json
+Environment=HF_WAR_LOG=/var/log/hf-war-server/war-server.log
+# Web admin (/admin): put HF_WAR_ADMIN_TOKEN=<32+ random chars> (or HF_WAR_ADMIN_TOKEN_SHA256=<hex>)
+# in this root-only file. Without it the admin panel stays off.
+EnvironmentFile=-/etc/hf-war-server/admin.env
+ExecStart=/opt/hf-war-server/venv/bin/python /opt/hf-war-server/server.py
+Restart=on-failure
+RestartSec=3
+# The process binds to localhost only; Caddy (or another reverse proxy) terminates TLS.
+
+# Hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/hf-war-server /var/log/hf-war-server
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target

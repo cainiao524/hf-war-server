@@ -1,0 +1,9 @@
+{
+  "comment": "腐蚀 1430/1431、毒瘴 1434/1433 两对变种。每对都要 type 40（刷怪）+ type 71（图标）一起挂。两对都在 build 25480438 的风险名单里。",
+  "base": "official",
+  "planets": [
+    { "index": 216, "name": "Peacock", "effects": [1430, 1431] },
+    { "index": 269, "name": "Brilliance", "effects": [1434, 1433] },
+    { "index": 124, "name": "Bore Rock", "clearEffects": true, "effects": [1430, 1431, 1434, 1433], "note": "清空原有效果后两种变种叠加：游戏是否同时刷两种未核实" }
+  ]
+}

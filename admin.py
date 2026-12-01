@@ -1,0 +1,723 @@
+"""Web admin for the HellForge war server: /admin (page) and /admin/api/* (JSON, token required).
+
+Security model
+- Disabled unless HF_WAR_ADMIN_TOKEN (>= 16 chars) or HF_WAR_ADMIN_TOKEN_SHA256 (hex) is set. No default.
+- Every /admin/api/* call needs the header  X-Admin-Token: <token>.  No cookies are used, so a
+  cross-site page cannot make an authenticated request (CSRF-safe); a cross-origin Origin header is
+  refused as well.
+- Failed tokens: 10 per IP per 15 minutes, then 429 for that IP.
+- Writes config.json (backup first, atomic replace when the directory allows it) and lets the
+  server's hot reload raise the sequence. /v1/snapshot and the mission endpoints stay public.
+"""
+
+from __future__ import annotations
+
+import copy
+import csv
+import hashlib
+import hmac
+import json
+import logging
+import os
+import threading
+import time
+from collections import Counter, defaultdict, deque
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import campaigns as camp
+import orders
+
+LOG = logging.getLogger("hf-war.admin")
+HERE = Path(__file__).resolve().parent
+STATIC = HERE / "admin"
+OWNERS = {1: "超级地球", 2: "虫族", 3: "机器人", 4: "光能者"}
+FAIL_LIMIT, FAIL_WINDOW = 10, 900
+MAX_BACKUPS = 20
+SERVER: Any = None  # the server module, set by server.py (works when it runs as __main__)
+
+
+def _is_int(v: Any) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+class AdminAuth:
+    def __init__(self) -> None:
+        token = os.environ.get("HF_WAR_ADMIN_TOKEN", "")
+        digest = os.environ.get("HF_WAR_ADMIN_TOKEN_SHA256", "").strip().lower()
+        self.digest: bytes | None = None
+        if token:
+            if len(token) < 16:
+                LOG.error("HF_WAR_ADMIN_TOKEN is shorter than 16 characters; the admin panel stays disabled.")
+            else:
+                self.digest = hashlib.sha256(token.encode("utf-8")).digest()
+        elif digest:
+            try:
+                raw = bytes.fromhex(digest)
+                if len(raw) == 32:
+                    self.digest = raw
+                else:
+                    LOG.error("HF_WAR_ADMIN_TOKEN_SHA256 is not 64 hex characters; admin disabled.")
+            except ValueError:
+                LOG.error("HF_WAR_ADMIN_TOKEN_SHA256 is not hex; admin disabled.")
+        self.fails: dict[str, deque[float]] = defaultdict(deque)
+        self.lock = threading.Lock()
+
+    @property
+    def enabled(self) -> bool:
+        return self.digest is not None
+
+    def locked_out(self, ip: str) -> bool:
+        now = time.time()
+        with self.lock:
+            q = self.fails[ip]
+            while q and now - q[0] > FAIL_WINDOW:
+                q.popleft()
+            return len(q) >= FAIL_LIMIT
+
+    def check(self, ip: str, supplied: str | None) -> bool:
+        if not self.enabled or not supplied:
+            ok = False
+        else:
+            ok = hmac.compare_digest(hashlib.sha256(supplied.encode("utf-8")).digest(), self.digest)  # type: ignore[arg-type]
+        if not ok:
+            with self.lock:
+                self.fails[ip].append(time.time())
+            LOG.warning("Admin: rejected token from %s", ip)
+        return ok
+
+
+def load_catalog(data_dir: Path, definitions: dict[int, dict]) -> list[dict]:
+    names: dict[int, dict] = {}
+    path = data_dir / "effects-catalog-zh.csv"
+    if path.is_file():
+        with path.open(encoding="utf-8-sig") as fh:
+            for r in csv.DictReader(fh):
+                try:
+                    names[int(r["id"])] = r
+                except (KeyError, ValueError):
+                    continue
+    out = []
+    UNVERIFIED_25480438 = SERVER.UNVERIFIED_25480438
+    for eid, d in definitions.items():
+        r = names.get(eid, {})
+        out.append({
+            "id": eid,
+            "type": d.get("effectType"),
+            "valueTypes": d.get("valueTypes"),
+            "values": d.get("values"),
+            "group": r.get("group") or ("自定义" if eid >= 90000 else "未分组"),
+            "zh": r.get("name_zh") or f"效果 #{eid}",
+            "en": r.get("name_en") or "",
+            "community": r.get("community_name") or "",
+            "risk": eid in UNVERIFIED_25480438,
+            "custom": eid >= 90000,
+        })
+    out.sort(key=lambda e: e["id"])
+    return out
+
+
+def load_planet_names(data_dir: Path) -> dict[int, dict]:
+    path = data_dir / "planet-names.json"
+    if not path.is_file():
+        return {}
+    body = json.loads(path.read_text(encoding="utf-8"))
+    return {p["index"]: p for p in body.get("planets", []) if _is_int(p.get("index"))}
+
+
+# Official WarInfo regionSize → labels used by the community API (Settlement/Town/City/MegaCity).
+REGION_SIZE_EN = {0: "Settlement", 1: "Town", 2: "City", 3: "MegaCity"}
+REGION_SIZE_ZH = {0: "聚落", 1: "小镇", 2: "城市", 3: "巨型城市"}
+
+
+def load_region_names(data_dir: Path) -> dict[int, dict]:
+    """settingsHash → {en, size} from data/planet-region-names.json (community names)."""
+    path = data_dir / "planet-region-names.json"
+    if not path.is_file():
+        return {}
+    body = json.loads(path.read_text(encoding="utf-8"))
+    out: dict[int, dict] = {}
+    for key, row in (body.get("names") or {}).items():
+        try:
+            hid = int(key)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(row, dict):
+            out[hid] = row
+    return out
+
+
+class Admin:
+    def __init__(self, war: Any) -> None:
+        self.war = war
+        self.auth = AdminAuth()
+        self.planet_names = load_planet_names(war.data_dir)
+        self.region_names = load_region_names(war.data_dir)
+        self.write_lock = threading.Lock()
+        if self.auth.enabled:
+            LOG.info("Admin panel enabled at /admin (token required; keep it behind HTTPS).")
+        else:
+            LOG.info("Admin panel disabled (set HF_WAR_ADMIN_TOKEN, at least 16 characters, to enable).")
+
+    # ---------- HTTP entry ----------
+
+    def handle(self, h: Any, method: str) -> None:
+        path = urlparse(h.path).path.rstrip("/") or "/"
+        if method in ("POST", "PUT"):
+            h.close_connection = True  # a refused request may leave its body unread
+        if not self.auth.enabled:
+            h._send_json(404, {"error": "admin disabled: set HF_WAR_ADMIN_TOKEN (>= 16 chars) and restart"})
+            return
+        if method in ("GET", "HEAD") and path in ("/admin", "/admin/index.html"):
+            return self._static(h, "index.html", "text/html; charset=utf-8")
+        if method in ("GET", "HEAD") and path == "/admin/app.js":
+            return self._static(h, "app.js", "application/javascript; charset=utf-8")
+        if method in ("GET", "HEAD") and path == "/admin/app.css":
+            return self._static(h, "app.css", "text/css; charset=utf-8")
+        if not path.startswith("/admin/api/"):
+            h._send_json(404, {"error": "not found"})
+            return
+        ip = h._ip()
+        if self.auth.locked_out(ip):
+            h._send_json(429, {"error": "too many failed logins; wait 15 minutes"})
+            return
+        origin = h.headers.get("Origin")
+        if origin:
+            host = h.headers.get("X-Forwarded-Host") or h.headers.get("Host") or ""
+            if urlparse(origin).netloc != host:
+                h._send_json(403, {"error": "cross-origin request refused"})
+                return
+        if not self.auth.check(ip, h.headers.get("X-Admin-Token")):
+            h._send_json(401, {"error": "bad or missing X-Admin-Token"})
+            return
+        route = (method, path[len("/admin/api"):])
+        try:
+            if route == ("GET", "/state"):
+                return h._send_json(200, self.state())
+            if route == ("GET", "/config"):
+                return h._send_json(200, copy.deepcopy(self.war.config))
+            if route == ("GET", "/preview"):
+                return h._send_json(200, self.preview())
+            body = h._read_json() if method in ("POST", "PUT") else None
+            if method in ("POST", "PUT") and body is None:
+                return
+            if route == ("POST", "/planet"):
+                code, payload = self.set_planet(body)
+            elif route == ("POST", "/planet/reset"):
+                code, payload = self.reset_planet(body)
+            elif route == ("POST", "/campaign/restart"):
+                code, payload = self.restart_defense(body)
+            elif route == ("PUT", "/config"):
+                code, payload = self.import_config(body)
+            elif route == ("POST", "/settings"):
+                code, payload = self.settings(body)
+            elif route == ("POST", "/orders"):
+                code, payload = self.set_orders(body)
+            else:
+                code, payload = 404, {"error": "not found"}
+            h._send_json(code, payload)
+        except Exception as error:  # noqa: BLE001 - never leak a stack trace to the client
+            LOG.exception("Admin request failed")
+            h._send_json(500, {"error": f"server error: {type(error).__name__}"})
+
+    def _static(self, h: Any, name: str, ctype: str) -> None:
+        path = STATIC / name
+        if not path.is_file():
+            h._send_json(404, {"error": f"missing admin/{name}"})
+            return
+        h._extra_headers = {
+            "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            "X-Frame-Options": "DENY",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+        }
+        h._send(200, path.read_bytes(), ctype)
+
+    # ---------- reads ----------
+
+    def _base_effects(self, base: str) -> tuple[dict[int, list[int]], dict[int, int], list]:
+        info, status, _a, _n, _f = self.war._base_bodies(base)
+        effects: dict[int, list[int]] = defaultdict(list)
+        for row in status.get("planetActiveEffects") or []:
+            if isinstance(row, dict) and _is_int(row.get("index")) and _is_int(row.get("galacticEffectId")):
+                i, e = row["index"], row["galacticEffectId"]
+                if e in self.war.definitions and e not in effects[i]:
+                    effects[i].append(e)
+        owners = {p["index"]: p.get("owner") for p in status.get("planetStatus") or [] if isinstance(p, dict)}
+        return effects, owners, info.get("planetInfos") or []
+
+    def state(self) -> dict:
+        snap = self.war.build_snapshot()
+        base = self.war.base_name()
+        base_eff, base_owner, infos = self._base_effects(base)
+        cur_eff: dict[int, list[int]] = defaultdict(list)
+        for row in snap["status"]["planetActiveEffects"]:
+            cur_eff[row["index"]].append(row["galacticEffectId"])
+        cur_owner = {p["index"]: p.get("owner") for p in snap["status"]["planetStatus"]}
+        st = snap["status"]
+        camp_rows: dict[int, list[dict]] = defaultdict(list)
+        for c in st.get("campaigns") or []:
+            if isinstance(c, dict):
+                camp_rows[c.get("planetIndex")].append({k: c.get(k) for k in ("id", "type", "race", "count")})
+        campaigns = set(camp_rows)
+        defenses = {e.get("planetIndex"): e for e in st.get("planetEvents") or [] if isinstance(e, dict) and e.get("eventType") == 1}
+        attackers: dict[int, list[int]] = defaultdict(list)
+        for a in st.get("planetAttacks") or []:
+            if isinstance(a, dict):
+                attackers[a.get("target")].append(a.get("source"))
+        region_defs: dict[int, int] = defaultdict(int)
+        official_regions: dict[int, list[dict]] = defaultdict(list)
+        if camp.region_definitions(snap["warInfo"], st) is not None:
+            for r in snap["warInfo"].get("planetRegions") or []:
+                if not isinstance(r, dict) or not _is_int(r.get("planetIndex")):
+                    continue
+                pi = r["planetIndex"]
+                region_defs[pi] += 1
+                hid = r.get("settingsHash")
+                named = self.region_names.get(hid, {}) if _is_int(hid) else {}
+                size = r.get("regionSize")
+                official_regions[pi].append({
+                    "regionIndex": r.get("regionIndex"),
+                    "settingsHash": hid,
+                    "regionSize": size,
+                    "size": named.get("size") or REGION_SIZE_EN.get(size, ""),
+                    "sizeZh": REGION_SIZE_ZH.get(size, ""),
+                    "name": named.get("en") or "",
+                    "maxHealth": r.get("maxHealth"),
+                    "flags": r.get("flags"),
+                    "damageMultiplier": r.get("damageMultiplier"),
+                })
+        region_rows: dict[int, list[dict]] = defaultdict(list)
+        for r in st.get("planetRegions") or []:
+            if isinstance(r, dict):
+                region_rows[r.get("planetIndex")].append({k: r.get(k) for k in ("regionIndex", "owner", "health", "isAvailable", "availabilityFactor")})
+        entries = {e.get("index"): e for e in self.war.config.get("planets") or [] if isinstance(e, dict)}
+        configured = set(entries)
+        war_time = st["time"]
+        planets = []
+        for p in infos:
+            i = p.get("index")
+            names = self.planet_names.get(i, {})
+            pos = p.get("position") or {}
+            planets.append({
+                "index": i,
+                "zh": names.get("zh", ""),
+                "en": names.get("en", f"#{i}"),
+                "sector": names.get("sector", ""),
+                "biome": names.get("biome", ""),
+                "x": pos.get("x"), "y": pos.get("y"),
+                "disabled": bool(p.get("disabled")),
+                "baseOwner": base_owner.get(i),
+                "owner": cur_owner.get(i),
+                "baseEffects": base_eff.get(i, []),
+                "effects": cur_eff.get(i, []),
+                "campaign": i in campaigns,
+                "campaigns": camp_rows.get(i, []),
+                "campaignType": camp_rows[i][0]["type"] if camp_rows.get(i) else None,
+                "defense": ({k: defenses[i].get(k) for k in ("id", "race", "health", "maxHealth", "startTime", "expireTime")}
+                            | {"sources": attackers.get(i, []), "left": max(0, int(defenses[i].get("expireTime") or 0) - war_time)})
+                           if i in defenses else None,
+                "campaignConfig": ({k: entries[i][k] for k in camp.ALL_CAMPAIGN_KEYS if k in entries[i]} or None) if i in entries else None,
+                "campaignNotes": self.war.campaign_notes.get(i, []),
+                "defenseState": i in self.war.defense_states,
+                "regionDefs": region_defs.get(i, 0),
+                "officialRegions": official_regions.get(i, []),
+                "regions": region_rows.get(i, []),
+                "waypoints": [w for w in p.get("waypoints") or [] if _is_int(w)],
+                "configured": i in configured,
+            })
+        return {
+            "base": base,
+            "configBase": self.war.config.get("base", "official"),
+            "officialFetchedUtc": (self.war.official or {}).get("fetchedIso"),
+            "sequence": snap["sequence"],
+            "warTime": snap["status"]["time"],
+            "settings": {k: self.war.config.get(k, d) for k, d in
+                         (("gweScope", "all"), ("officialAssignments", True), ("officialNews", True),
+                          ("configFirst", False), ("autoPairEffects", False), ("liberationRace", "enemy"))},
+            "orders": self._orders_state(snap),
+            "maxPerPlanet": 32,
+            "pairs": camp.valid_pairs({d: v.get("effectType") for d, v in self.war.definitions.items()}),
+            "campaignTypes": camp.CAMPAIGN_TYPES,
+            "liberationRace": self.war._liberation_race_style(),
+            "owners": OWNERS,
+            "effects": load_catalog(self.war.data_dir, self.war.definitions),
+            "planets": planets,
+        }
+
+    def preview(self) -> dict:
+        validate_snapshot, SnapshotError, UNVERIFIED_25480438 = SERVER.validate_snapshot, SERVER.SnapshotError, SERVER.UNVERIFIED_25480438
+        snap = self.war.build_snapshot()
+        problems: list[str] = []
+        try:
+            validate_snapshot(snap)
+        except SnapshotError as error:
+            problems.append(str(error))
+        defined = {e["id"] for e in snap["galacticWarEffects"]}
+        used = {r["galacticEffectId"] for r in snap["status"]["planetActiveEffects"]}
+        per: dict[int, int] = defaultdict(int)
+        for r in snap["status"]["planetActiveEffects"]:
+            per[r["index"]] += 1
+        return {
+            "ok": not problems,
+            "problems": problems,
+            "undefined": sorted(used - defined),
+            "over32": sorted(i for i, n in per.items() if n > 32),
+            "risk": sorted(used & UNVERIFIED_25480438),
+            "counts": {
+                "sequence": snap["sequence"], "time": snap["status"]["time"],
+                "gwe": len(snap["galacticWarEffects"]), "planetActiveEffects": len(snap["status"]["planetActiveEffects"]),
+                "assignments": len(snap["assignments"]), "news": len(snap["news"]),
+            },
+            "snapshot": snap,
+        }
+
+    # ---------- writes ----------
+
+    def _write_config(self, body: dict, why: str) -> dict:
+        path: Path = self.war.config_path
+        with self.write_lock:
+            backups = self.war.data_dir / "config-backups"
+            backups.mkdir(parents=True, exist_ok=True)
+            if path.is_file():
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+                (backups / f"config-{stamp}.json").write_bytes(path.read_bytes())
+                old = sorted(backups.glob("config-*.json"))
+                for extra in old[:-MAX_BACKUPS]:
+                    extra.unlink(missing_ok=True)
+            text = json.dumps(body, ensure_ascii=False, indent=2) + "\n"
+            tmp = path.with_name(path.name + ".tmp")
+            try:
+                tmp.write_text(text, encoding="utf-8")
+                os.replace(tmp, path)
+            except OSError:
+                # Directory not writable (systemd ReadWritePaths on the file only, or a Docker file mount).
+                tmp.unlink(missing_ok=True)
+                with path.open("w", encoding="utf-8") as fh:
+                    fh.write(text)
+            LOG.info("Admin: config.json written (%s).", why)
+            self.war.config_mtime = None
+            self.war.reload_config()
+            snap = self.war.build_snapshot()
+        return {"ok": True, "sequence": snap["sequence"]}
+
+    def _validate_effects(self, effects: Any) -> tuple[list[int] | None, str | None]:
+        """Accept any integer IDs, in the given order, including duplicates and unknown IDs.
+
+        The only hard rejection is a non-list or a non-integer entry. Risks are warnings
+        computed later by campaigns.effect_risk_notes / set_planet.
+        """
+        if not isinstance(effects, list):
+            return None, "effects must be a list"
+        out: list[int] = []
+        for e in effects:
+            if not _is_int(e):
+                return None, f"invalid effect id {e!r}"
+            out.append(e)
+        return out, None
+
+    def set_planet(self, body: dict) -> tuple[int, dict]:
+        index = body.get("index")
+        base_eff, base_owner, _infos = self._base_effects(self.war.base_name())
+        if not _is_int(index) or index not in base_owner:
+            return 400, {"error": "unknown planet index"}
+        desired, err = self._validate_effects(body.get("effects"))
+        if err:
+            return 400, {"error": err}
+        owner = body.get("owner")
+        if owner is not None and (not _is_int(owner) or owner not in OWNERS):
+            return 400, {"error": "owner must be 1, 2, 3, 4 or null"}
+        base_list = base_eff.get(index, [])
+        entry_old = next((e for e in self.war.config.get("planets") or [] if isinstance(e, dict) and e.get("index") == index), {})
+        entry: dict = {"index": index}
+        names = self.planet_names.get(index, {})
+        entry["name"] = entry_old.get("name") or names.get("en") or str(index)
+        if owner is not None and owner != base_owner.get(index):
+            entry["owner"] = owner
+        # desired is the full list the panel shows (order and duplicates kept).
+        # removeEffects strips every official copy of an id, so if the user wants fewer
+        # than the official count of some id, fall back to clearEffects + the exact list.
+        desired_c, base_c = Counter(desired), Counter(base_list)
+        if any(desired_c[e] < base_c[e] and desired_c[e] > 0 for e in base_c):
+            entry["clearEffects"] = True
+            if desired:
+                entry["effects"] = list(desired)
+        else:
+            remove = list(dict.fromkeys(e for e in base_list if e not in desired_c))
+            add: list[int] = []
+            avail = Counter(base_list)
+            for e in desired:
+                if avail[e] > 0:
+                    avail[e] -= 1
+                else:
+                    add.append(e)
+            if remove:
+                entry["removeEffects"] = remove
+            if add:
+                entry["effects"] = add
+        if "note" in entry_old:
+            entry["note"] = entry_old["note"]
+        code, ckeys, warnings = self._campaign_keys(body, entry_old, entry, base_owner.get(index))
+        if code != 200:
+            return code, {"error": ckeys}
+        entry.update(ckeys)  # type: ignore[arg-type]
+        cfg = copy.deepcopy(self.war.config)
+        planets = [e for e in cfg.get("planets") or [] if not (isinstance(e, dict) and e.get("index") == index)]
+        if any(k in entry for k in ("owner", "removeEffects", "effects", "clearEffects") + camp.ALL_CAMPAIGN_KEYS):
+            planets.append(entry)
+        planets.sort(key=lambda e: e.get("index", 0) if isinstance(e, dict) else 0)
+        cfg["planets"] = planets
+        result = self._write_config(cfg, f"planet {index}")
+        result["entry"] = entry
+        notes = self.war.campaign_notes.get(index, [])
+        if any("没有原生分区定义" in n or "缺少原生分区状态" in n for n in notes):
+            warnings = [w for w in warnings if "分区" not in w]
+        types = {i: d.get("effectType") for i, d in self.war.definitions.items()}
+        risk = camp.effect_risk_notes(list(desired), self.war.definitions, types)
+        result["warnings"] = list(dict.fromkeys(warnings + notes + risk))
+        return 200, result
+
+    def _campaign_keys(self, body: dict, entry_old: dict, entry: dict, base_owner: Any) -> tuple[int, Any, list[str]]:
+        """The CPV campaign keys for a planet entry from the panel's "campaign" object.
+
+        Missing "campaign" in the request keeps whatever config.json had (older clients); null or
+        {"campaign": false} removes the settings (the legacy owner rule applies again).
+        """
+        if "campaign" not in body:
+            return 200, {k: entry_old[k] for k in camp.ALL_CAMPAIGN_KEYS if k in entry_old}, []
+        raw = body.get("campaign")
+        if raw is None or raw is False:
+            return 200, {}, []
+        if not isinstance(raw, dict):
+            return 400, "campaign 必须是对象或 null", []
+        unknown = [k for k in raw if k not in camp.ALL_CAMPAIGN_KEYS]
+        if unknown:
+            return 400, "未知的战役字段：" + ", ".join(map(str, unknown)), []
+        if raw.get("campaign") is not True and raw.get("force_open") is not True:
+            return 200, {}, []
+        keys = {k: raw[k] for k in camp.ALL_CAMPAIGN_KEYS if k in raw}
+        keys["campaign"] = True
+        if keys.get("campaign_type", 0) != 4:
+            for k in ("defense_source", "defense_hours", "defense_level", "defense_count"):
+                keys.pop(k, None)
+        for k in ("initialize_regions", "open_regions", "force_open"):
+            if keys.get(k) is False:
+                del keys[k]
+        try:
+            target = camp.normalize_entry({**entry, **keys}, base_owner=base_owner)
+        except ValueError as error:
+            return 400, str(error), []
+        warnings: list[str] = []
+        snap = self.war.build_snapshot()
+        owners = {p["index"]: p.get("owner") for p in snap["status"]["planetStatus"]}
+        if target["campaign_type"] == 4:
+            src = target["defense_source"]
+            if src not in owners:
+                return 400, "进攻来源不在本次战况中", []
+            if owners[src] != target["campaign_race"]:
+                return 400, f"进攻来源 #{src} 当前归属{OWNERS.get(owners[src], owners[src])}，与所选敌人阵营{OWNERS.get(target['campaign_race'])}不符", []
+        if target["campaign_type"] == 3 or target["initialize_regions"] or target["open_regions"]:
+            defs = camp.region_definitions(snap["warInfo"], snap["status"]) or []
+            if not any(isinstance(r, dict) and r.get("planetIndex") == target["planet"] for r in defs) and not any(
+                    isinstance(r, dict) and r.get("planetIndex") == target["planet"] for r in snap["status"].get("planetRegions") or []):
+                warnings.append("这颗星没有原生分区定义" + ("，城市分区战会自动改成标准解放" if target["campaign_type"] == 3 else "，分区开关不起作用"))
+        return 200, keys, warnings
+
+    def restart_defense(self, body: dict) -> tuple[int, dict]:
+        index = body.get("index")
+        if not _is_int(index):
+            return 400, {"error": "index must be an integer"}
+        restarted = self.war.restart_defense(index)
+        if restarted:
+            self.war.build_snapshot()
+        return 200, {"ok": True, "restarted": restarted, "sequence": self.war.sequence}
+
+    def reset_planet(self, body: dict) -> tuple[int, dict]:
+        index = body.get("index")
+        if not _is_int(index):
+            return 400, {"error": "index must be an integer"}
+        cfg = copy.deepcopy(self.war.config)
+        before = len(cfg.get("planets") or [])
+        cfg["planets"] = [e for e in cfg.get("planets") or [] if not (isinstance(e, dict) and e.get("index") == index)]
+        if len(cfg["planets"]) == before:
+            return 200, {"ok": True, "unchanged": True, "sequence": self.war.sequence}
+        return 200, self._write_config(cfg, f"reset planet {index}")
+
+    def import_config(self, body: dict) -> tuple[int, dict]:
+        if not isinstance(body, dict):
+            return 400, {"error": "config must be a JSON object"}
+        if "planets" in body and not isinstance(body["planets"], list):
+            return 400, {"error": "planets must be a list"}
+        if body.get("base", "official") not in ("official", "frozen"):
+            return 400, {"error": "base must be official or frozen"}
+        _eff, owners, _infos = self._base_effects(self.war.base_name())
+        for e in body.get("planets") or []:
+            if not isinstance(e, dict) or not _is_int(e.get("index")):
+                return 400, {"error": "every planet entry needs an integer index"}
+            if camp.has_campaign_config(e):
+                try:
+                    camp.normalize_entry(e, base_owner=owners.get(e["index"]))
+                except ValueError as error:
+                    return 400, {"error": f"星球 #{e['index']}：{error}"}
+        if body.get("liberationRace", "enemy") not in ("enemy", "superEarth"):
+            return 400, {"error": "liberationRace must be enemy or superEarth"}
+        custom = body.get("customEffects", [])
+        if not isinstance(custom, list):
+            return 400, {"error": "customEffects must be a list"}
+        try:
+            body["assignments"] = self._normalize_order_list(body.get("assignments"), required=False)
+            if "news" in body:
+                body["news"] = self._normalize_news_list(body.get("news"))
+        except ValueError as error:
+            return 400, {"error": str(error)}
+        return 200, self._write_config(body, "import")
+
+    def settings(self, body: dict) -> tuple[int, dict]:
+        cfg = copy.deepcopy(self.war.config)
+        if "base" in body:
+            if body["base"] not in ("official", "frozen"):
+                return 400, {"error": "base must be official or frozen"}
+            cfg["base"] = body["base"]
+        if "gweScope" in body:
+            if body["gweScope"] not in ("all", "used"):
+                return 400, {"error": "gweScope must be all or used"}
+            cfg["gweScope"] = body["gweScope"]
+        if "liberationRace" in body:
+            if body["liberationRace"] not in ("enemy", "superEarth"):
+                return 400, {"error": "liberationRace must be enemy or superEarth"}
+            cfg["liberationRace"] = body["liberationRace"]
+        for key in ("officialAssignments", "officialNews", "configFirst", "autoPairEffects"):
+            if key in body:
+                if not isinstance(body[key], bool):
+                    return 400, {"error": f"{key} must be true or false"}
+                cfg[key] = body[key]
+        return 200, self._write_config(cfg, "settings")
+
+    def _orders_state(self, snap: dict) -> dict:
+        war_time = snap["status"]["time"]
+        cfg_asg = [a for a in (self.war.config.get("assignments") or []) if isinstance(a, dict)]
+        cfg_news = [n for n in (self.war.config.get("news") or []) if isinstance(n, dict)]
+        live = [a for a in (snap.get("assignments") or []) if isinstance(a, dict)]
+        official = []
+        if self.war.base_name() == "official" and self.war.official:
+            official = self.war._official_assignments(
+                copy.deepcopy(self.war.official.get("assignments") or []),
+                self.war.official.get("fetchedUtc") or 0,
+            )
+        official_news = []
+        if self.war.base_name() == "official" and self.war.official:
+            official_news = [n for n in (self.war.official.get("news") or []) if isinstance(n, dict)]
+        stale = bool(official_news) and all(
+            _is_int(n.get("published")) and n["published"] < war_time - 1_000_000 for n in official_news
+        )
+        decorated = []
+        for raw in cfg_asg:
+            row = copy.deepcopy(raw)
+            left = orders.remaining(raw, war_time)
+            row["_expiresIn"] = left
+            row["_expired"] = left is not None and left <= 0
+            row["_kind"] = orders.kind_of(raw)
+            decorated.append(row)
+        return {
+            "kinds": orders.kinds_public(),
+            "templates": orders.TASK_TEMPLATES,
+            "medalId32": orders.MEDAL_ID32,
+            "max": orders.MAX_ASSIGNMENTS,
+            "maxTasks": orders.MAX_TASKS,
+            "maxRewards": orders.MAX_REWARDS,
+            "titleBytes": orders.TITLE_BYTES,
+            "briefBytes": orders.BRIEF_BYTES,
+            "assignments": decorated,
+            "news": cfg_news,
+            "snapshot": live,
+            "officialCount": len(official) if self.war.config.get("officialAssignments", True) is not False else 0,
+            "officialPresent": len(official),
+            "officialNewsCount": len(official_news),
+            "staleOfficialNews": stale,
+            "warTime": war_time,
+        }
+
+    def _normalize_order_list(self, raw: Any, required: bool = True) -> list:
+        if raw is None and not required:
+            return list(self.war.config.get("assignments") or [])
+        if raw is None:
+            raw = []
+        if not isinstance(raw, list):
+            raise ValueError("assignments 必须是数组")
+        if len(raw) > orders.MAX_ASSIGNMENTS:
+            raise ValueError(f"自定义指令最多 {orders.MAX_ASSIGNMENTS} 条")
+        snap = self.war.build_snapshot()
+        war_time = snap["status"]["time"]
+        planets = {p.get("index") for p in (snap.get("warInfo") or {}).get("planetInfos") or [] if isinstance(p, dict) and _is_int(p.get("index"))}
+        out: list[dict] = []
+        seen: set[int] = set()
+        for i, item in enumerate(raw):
+            try:
+                norm = orders.normalize(item, war_time, planets, seen)
+            except ValueError as error:
+                raise ValueError(f"指令 {i + 1}：{error}") from error
+            seen.add(norm["id32"])
+            out.append(norm)
+        return out
+
+    def _normalize_news_list(self, raw: Any) -> list:
+        if raw is None:
+            return list(self.war.config.get("news") or [])
+        if not isinstance(raw, list):
+            raise ValueError("news 必须是数组")
+        if len(raw) > orders.MAX_ASSIGNMENTS:
+            raise ValueError(f"新闻最多 {orders.MAX_ASSIGNMENTS} 条（HellForge 只取 16 条）")
+        snap = self.war.build_snapshot()
+        war_time = snap["status"]["time"]
+        out: list[dict] = []
+        seen: set[int] = set()
+        for i, item in enumerate(raw):
+            try:
+                norm = orders.normalize_news(item, war_time)
+            except ValueError as error:
+                raise ValueError(f"新闻 {i + 1}：{error}") from error
+            if norm["id"] in seen:
+                raise ValueError(f"新闻 id {norm['id']} 重复")
+            seen.add(norm["id"])
+            out.append(norm)
+        return out
+
+    def set_orders(self, body: dict) -> tuple[int, dict]:
+        if not isinstance(body, dict):
+            return 400, {"error": "body 必须是对象"}
+        cfg = copy.deepcopy(self.war.config)
+        try:
+            if "assignments" in body:
+                cfg["assignments"] = self._normalize_order_list(body.get("assignments"))
+            if "news" in body:
+                cfg["news"] = self._normalize_news_list(body.get("news"))
+        except ValueError as error:
+            return 400, {"error": str(error)}
+        if "assignments" not in body and "news" not in body:
+            return 400, {"error": "请提供 assignments 或 news"}
+        official = 0
+        if cfg.get("officialAssignments", True) is not False and self.war.base_name() == "official" and self.war.official:
+            official = len(self.war._official_assignments(
+                copy.deepcopy(self.war.official.get("assignments") or []),
+                self.war.official.get("fetchedUtc") or 0,
+            ))
+        custom_live = 0
+        snap = self.war.build_snapshot()  # current, before write; use war time only
+        war_time = snap["status"]["time"]
+        for raw in cfg.get("assignments") or []:
+            if isinstance(raw, dict) and (orders.remaining(raw, war_time) or 0) > 0:
+                custom_live += 1
+        warnings: list[str] = []
+        if official + custom_live > orders.MAX_ASSIGNMENTS:
+            warnings.append(
+                f"官方指令 {official} 条加自定义 {custom_live} 条超过 {orders.MAX_ASSIGNMENTS}，快照只会保留前 {orders.MAX_ASSIGNMENTS} 条。"
+                "可在本页关闭「附带官方指令」，或打开「自定义排在前面」。"
+            )
+        result = self._write_config(cfg, "orders")
+        result["warnings"] = warnings
+        result["assignments"] = cfg.get("assignments") or []
+        result["news"] = cfg.get("news") or []
+        return 200, result
+

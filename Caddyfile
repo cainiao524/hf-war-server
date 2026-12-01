@@ -1,0 +1,13 @@
+# Caddy automatic HTTPS for the HellForge war server.
+# 1. Point war.dxgx.de at this VM's public IPv4 with a DNS A record.
+# 2. Install Caddy, put this file in /etc/caddy/Caddyfile, then: systemctl reload caddy
+# 3. Caddy listens on :443 (and :80 for the ACME challenge) and proxies to the
+#    systemd service on 127.0.0.1:5093.
+
+war.dxgx.de {
+	encode gzip
+	reverse_proxy 127.0.0.1:5093
+	log {
+		output file /var/log/caddy/hf-war.log
+	}
+}

@@ -1,0 +1,59 @@
+{
+  "comment": "base: official = 官方当前战况 (data/official/，用 tools/refresh_official.py 刷新)；frozen = HellForge 自带的 2026-10-14 冻结战况。保存后热加载、sequence +1。effects 里的任何 ID 只要在 315 条官方定义（或 customEffects）里就能用；每颗星最多 32 条（含底图原有的）。效果名查询：python3 tools/effects.py 关键词。gweScope: all = 每次都发全部 315 条定义（推荐）；used = 只发星球上用到的（备用）",
+  "base": "official",
+  "officialAssignments": true,
+  "officialNews": true,
+  "gweScope": "all",
+  "customEffects": [],
+  "assignments": [],
+  "news": [
+    {
+      "id": 90001,
+      "published": 1,
+      "type": 0,
+      "tagIds": [],
+      "message": "dxgx HellForge war: Luxuriant 虫窝世界；Peacock 腐蚀变种；Brilliance 毒瘴变种；Rogue 5 寂域。"
+    }
+  ],
+  "planets": [
+    {
+      "index": 268,
+      "name": "Luxuriant",
+      "effects": [
+        1188,
+        1311,
+        1318,
+        1319,
+        1320
+      ],
+      "note": "虫窝世界一整套，照抄官方 Zagon Prime / Omicron：1188 浓密阴霾 + 1311 虫窝世界 + 1318 阴霾源头(-1 增援) + 1319 弹药拾取 -50% + 1320 飞鹰 +30%。Luxuriant 是虫族星且有解放战役。"
+    },
+    {
+      "index": 216,
+      "name": "Peacock",
+      "effects": [
+        1430,
+        1431
+      ],
+      "note": "腐蚀变种：1430 (type 40，进刷怪名单) + 1431 (type 71，星图图标)。官方 Terrek/Partion 同款。build 25480438 未核实。"
+    },
+    {
+      "index": 269,
+      "name": "Brilliance",
+      "effects": [
+        1434,
+        1433
+      ],
+      "note": "毒瘴变种：1434 (type 40) + 1433 (type 71)。官方 Erata Prime/Overgoe Prime 同款。build 25480438 未核实。"
+    },
+    {
+      "index": 225,
+      "name": "Rogue 5",
+      "effects": [
+        1408,
+        1407
+      ],
+      "note": "寂域 1408 + 寂域通路 1407（光明会星，有解放战役）。1408 在 build 25480438 未核实；可再加 1409/1417 (寂域星球表现)。"
+    }
+  ]
+}

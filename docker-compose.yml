@@ -1,0 +1,19 @@
+# Optional. For a public HTTPS name, run Caddy (or another proxy) in front of this
+# service, or add a caddy sidecar and point war.dxgx.de at the host.
+services:
+  war:
+    build: .
+    container_name: hf-war-server
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5093:5093"
+    volumes:
+      - ./config.json:/app/config.json   # writable: the web admin saves it
+      - ./data:/app/data
+    environment:
+      HF_WAR_BIND: "0.0.0.0"
+      HF_WAR_PORT: "5093"
+      HF_WAR_LOG: "/app/data/war-server.log"
+    env_file:
+      - path: ./admin.env   # HF_WAR_ADMIN_TOKEN=...  (optional; keep it out of git)
+        required: false

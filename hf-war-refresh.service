@@ -1,0 +1,16 @@
+[Unit]
+Description=Refresh the official base of the HellForge war server (read-only GETs)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=hfwar
+Group=hfwar
+WorkingDirectory=/opt/hf-war-server
+ExecStart=/opt/hf-war-server/venv/bin/python /opt/hf-war-server/tools/refresh_official.py --data-dir /opt/hf-war-server/data --mirror
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/hf-war-server/data

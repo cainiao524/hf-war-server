@@ -1,0 +1,245 @@
+{
+  "schema": 2,
+  "targets": [
+    {
+      "campaign": true,
+      "campaign_count": 20,
+      "campaign_race": 2,
+      "campaign_type": 0,
+      "defense_count": 38,
+      "defense_hours": 48,
+      "defense_level": 20,
+      "defense_source": 2,
+      "effects": [
+        1432
+      ],
+      "enabled": true,
+      "force_open": false,
+      "initialize_regions": true,
+      "open_regions": true,
+      "owner": 2,
+      "planet": 1
+    },
+    {
+      "campaign": true,
+      "campaign_count": 20,
+      "campaign_race": 2,
+      "campaign_type": 0,
+      "defense_count": 38,
+      "defense_hours": 48,
+      "defense_level": 20,
+      "defense_source": -1,
+      "effects": [
+        1418,
+        1417
+      ],
+      "enabled": true,
+      "force_open": true,
+      "initialize_regions": false,
+      "open_regions": false,
+      "owner": 2,
+      "planet": 260
+    },
+    {
+      "campaign": true,
+      "campaign_count": 20,
+      "campaign_race": 2,
+      "campaign_type": 0,
+      "defense_count": 38,
+      "defense_hours": 48,
+      "defense_level": 20,
+      "defense_source": -1,
+      "effects": [
+        1400,
+        1432
+      ],
+      "enabled": true,
+      "force_open": false,
+      "initialize_regions": true,
+      "open_regions": true,
+      "owner": 2,
+      "planet": 3
+    },
+    {
+      "campaign": true,
+      "campaign_count": 20,
+      "campaign_race": 4,
+      "campaign_type": 0,
+      "defense_count": 38,
+      "defense_hours": 48,
+      "defense_level": 20,
+      "defense_source": -1,
+      "effects": [
+        1407,
+        113
+      ],
+      "enabled": true,
+      "force_open": true,
+      "initialize_regions": false,
+      "open_regions": false,
+      "owner": 4,
+      "planet": 0
+    },
+    {
+      "campaign": true,
+      "campaign_count": 20,
+      "campaign_race": 2,
+      "campaign_type": 0,
+      "defense_count": 38,
+      "defense_hours": 48,
+      "defense_level": 20,
+      "defense_source": -1,
+      "effects": [
+        1417,
+        1376,
+        1409,
+        1412
+      ],
+      "enabled": true,
+      "force_open": true,
+      "initialize_regions": true,
+      "open_regions": true,
+      "owner": 2,
+      "planet": 64
+    },
+    {
+      "campaign": false,
+      "campaign_count": 20,
+      "campaign_race": 0,
+      "campaign_type": 0,
+      "defense_count": 38,
+      "defense_hours": 48,
+      "defense_level": 20,
+      "defense_source": -1,
+      "effects": [],
+      "enabled": true,
+      "force_open": false,
+      "initialize_regions": false,
+      "open_regions": false,
+      "owner": 0,
+      "planet": 85
+    },
+    {
+      "campaign": false,
+      "campaign_count": 20,
+      "campaign_race": 0,
+      "campaign_type": 0,
+      "defense_count": 38,
+      "defense_hours": 48,
+      "defense_level": 20,
+      "defense_source": -1,
+      "effects": [
+        1432
+      ],
+      "enabled": true,
+      "force_open": false,
+      "initialize_regions": false,
+      "open_regions": false,
+      "owner": 0,
+      "planet": 269
+    },
+    {
+      "campaign": false,
+      "campaign_count": 20,
+      "campaign_race": 0,
+      "campaign_type": 0,
+      "defense_count": 38,
+      "defense_hours": 48,
+      "defense_level": 20,
+      "defense_source": -1,
+      "effects": [
+        1432
+      ],
+      "enabled": true,
+      "force_open": false,
+      "initialize_regions": false,
+      "open_regions": false,
+      "owner": 0,
+      "planet": 76
+    },
+    {
+      "campaign": true,
+      "campaign_count": 20,
+      "campaign_race": 2,
+      "campaign_type": 0,
+      "defense_count": 38,
+      "defense_hours": 48,
+      "defense_level": 20,
+      "defense_source": -1,
+      "effects": [
+        1432
+      ],
+      "enabled": true,
+      "force_open": false,
+      "initialize_regions": true,
+      "open_regions": true,
+      "owner": 2,
+      "planet": 127
+    },
+    {
+      "campaign": true,
+      "campaign_count": 20,
+      "campaign_race": 2,
+      "campaign_type": 0,
+      "defense_count": 38,
+      "defense_hours": 48,
+      "defense_level": 20,
+      "defense_source": -1,
+      "effects": [
+        1432,
+        1242
+      ],
+      "enabled": true,
+      "force_open": false,
+      "initialize_regions": true,
+      "open_regions": true,
+      "owner": 2,
+      "planet": 261
+    },
+    {
+      "campaign": true,
+      "campaign_count": 20,
+      "campaign_race": 2,
+      "campaign_type": 4,
+      "defense_count": 38,
+      "defense_hours": 48,
+      "defense_level": 20,
+      "defense_source": 50,
+      "effects": [
+        1432,
+        1406
+      ],
+      "enabled": true,
+      "force_open": true,
+      "initialize_regions": false,
+      "open_regions": false,
+      "owner": 1,
+      "planet": 266
+    },
+    {
+      "campaign": false,
+      "campaign_count": 20,
+      "campaign_race": 0,
+      "campaign_type": 0,
+      "defense_count": 38,
+      "defense_hours": 48,
+      "defense_level": 20,
+      "defense_source": -1,
+      "effects": [
+        1417,
+        1411,
+        1412,
+        1409,
+        1410,
+        1376,
+        1406
+      ],
+      "enabled": true,
+      "force_open": false,
+      "initialize_regions": false,
+      "open_regions": false,
+      "owner": 0,
+      "planet": 4
+    }
+  ]
+}

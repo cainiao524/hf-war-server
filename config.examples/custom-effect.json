@@ -1,0 +1,12 @@
+{
+  "comment": "自定义效果：customEffects 里写完整的 GWE 记录（10 个字段），id 用 90000 以上。例：在 Luxuriant 多给一个飞鹰 500kg 炸弹（values[0]=1982351727，HellForge docs/war-script.md 的战备 ID 表）（type 32，文字借用官方 WEAPONS EXPERIMENTATION）。和官方同 id 会替换官方定义（不建议）。",
+  "base": "official",
+  "customEffects": [
+    { "id": 90001, "gameplayEffectId32": 0, "effectType": 32, "flags": 0, "nameHash": 1181673243,
+      "descriptionFluffHash": 0, "descriptionGamePlayLongHash": 1569800370, "descriptionGamePlayShortHash": 2151089975,
+      "valueTypes": [4, 1], "values": [1982351727, 0] }
+  ],
+  "planets": [
+    { "index": 268, "name": "Luxuriant", "effects": [90001] }
+  ]
+}

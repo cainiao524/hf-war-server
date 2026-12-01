@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Runtime / secrets
+admin.env
+*.env
+data/state.json
+data/state.tmp
+data/*.log
+data/official/*.tmp
+data/config-backups/
+war-server.log
+snapshot.json
+config.json.tmp
+logs/
+
+# Backups and archives
+*.tgz
+*.zip
+*.bak
+*.bak*
