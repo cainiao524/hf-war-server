@@ -491,22 +491,36 @@ $("btnReset").addEventListener("click", async () => {
 });
 
 // ---------- picker ----------
+// Group order: the server's groupSort (敌人变种 by race: 虫族, 机器人, 光能者, 通用/未归类), else the group name;
+// inside a group its "sort" (a variant pair together, map tag first), else the id.
+const gKey = (e) => e.groupSort || e.group;
+const eKey = (e) => e.sort ?? e.id * 10;
+function effectOrder(a, b) { const x = gKey(a), y = gKey(b); return x < y ? -1 : x > y ? 1 : eKey(a) - eKey(b); }
+const VARIANT_ALL = "敌人变种 ·*";
+function groupMatches(e, g) { return !g || (g.endsWith("*") ? e.group.startsWith(g.slice(0, -1)) : e.group === g); }
 function fillPickerFilters() {
   const g = $("eGroup"), t = $("eType"), gv = g.value, tv = t.value;
-  const groups = [...new Set(S.effects.map((e) => e.group))].sort();
+  const groups = [...new Set(S.effects.slice().sort(effectOrder).map((e) => e.group))];
   const types = [...new Set(S.effects.map((e) => e.type))].sort((a, b) => a - b);
-  g.replaceChildren(el("option", { value: "" }, "全部分类"), ...groups.map((x) => el("option", { value: x }, `${x}（${S.effects.filter((e) => e.group === x).length}）`)));
+  const opts = [];
+  for (const x of groups) {
+    if (x.startsWith("敌人变种 · ") && !opts.some((o) => o.value === VARIANT_ALL))
+      opts.push(el("option", { value: VARIANT_ALL }, `敌人变种（全部，${S.effects.filter((e) => groupMatches(e, VARIANT_ALL)).length}）`));
+    opts.push(el("option", { value: x }, `${x}（${S.effects.filter((e) => e.group === x).length}）`));
+  }
+  g.replaceChildren(el("option", { value: "" }, "全部分类"), ...opts);
   t.replaceChildren(el("option", { value: "" }, "全部类型"), ...types.map((x) => el("option", { value: x }, "type " + x)));
   g.value = gv; t.value = tv;
 }
 function renderPicker() {
   const box = $("picker"); box.replaceChildren();
   const q = $("eq").value.trim().toLowerCase(), g = $("eGroup").value, t = $("eType").value;
-  const rows = S.effects.filter((e) => (!g || e.group === g) && (!t || String(e.type) === t) &&
-    (!q || String(e.id) === q || String(e.id).startsWith(q) && /^\d+$/.test(q) || (e.zh + " " + e.en + " " + e.community).toLowerCase().includes(q)));
+  const rows = S.effects.filter((e) => groupMatches(e, g) && (!t || String(e.type) === t) &&
+    (!q || String(e.id) === q || String(e.id).startsWith(q) && /^\d+$/.test(q) || (e.zh + " " + e.en + " " + e.community + " " + e.group).toLowerCase().includes(q)))
+    .sort(effectOrder);
   const byGroup = new Map();
   for (const e of rows) { if (!byGroup.has(e.group)) byGroup.set(e.group, []); byGroup.get(e.group).push(e); }
-  for (const [grp, list] of [...byGroup.entries()].sort()) {
+  for (const [grp, list] of byGroup.entries()) {
     box.append(el("div", { class: "ghead" }, `${grp} · ${list.length}`));
     for (const e of list) {
       const has = draft.effects.includes(e.id);

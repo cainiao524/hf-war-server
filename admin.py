@@ -90,6 +90,37 @@ class AdminAuth:
         return ok
 
 
+# 敌人变种 sub-groups by race, in this order. A variant's race comes from the race words in its
+# catalog text (community name / description, English name); when that finds none or more than one
+# race, VARIANT_RACE_OVERRIDES decides (each with its static source); anything else is 通用/未归类.
+VARIANT_GROUP = "敌人变种"
+VARIANT_RACES = ("虫族", "机器人", "光能者", "通用/未归类")
+VARIANT_RACE_WORDS = (("terminid", "虫族"), ("automaton", "机器人"), ("cyborg", "机器人"), ("illuminate", "光能者"))
+VARIANT_RACE_OVERRIDES = {
+    # host-ops recommended_combos.json bot_surges「机器人激增套装」= 1355, 1357, 1359; 1355's catalog name is 机器人重甲敌军激增
+    1355: "机器人", 1357: "机器人",
+    # host-ops mission group 19「光能者 · 平息異界風暴」(Quell Exostorm, an Illuminate operation)
+    1373: "光能者", 1374: "光能者", 1375: "光能者",
+    # SEAF allies: HellForge OpenWar.cs deals them to any enemy's planets (not one race)
+    1400: "通用/未归类", 1401: "通用/未归类",
+}
+
+
+def variant_race(eid: int, row: dict) -> str:
+    if eid in VARIANT_RACE_OVERRIDES:
+        return VARIANT_RACE_OVERRIDES[eid]
+    text = " ".join(row.get(k) or "" for k in ("community_name", "community_desc", "name_en")).lower()
+    found = {race for word, race in VARIANT_RACE_WORDS if word in text}
+    return next(iter(found)) if len(found) == 1 else "通用/未归类"
+
+
+def _int_or(v: object, default: int) -> int:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return default
+
+
 def load_catalog(data_dir: Path, definitions: dict[int, dict]) -> list[dict]:
     names: dict[int, dict] = {}
     path = data_dir / "effects-catalog-zh.csv"
@@ -103,12 +134,22 @@ def load_catalog(data_dir: Path, definitions: dict[int, dict]) -> list[dict]:
     out = []
     for eid, d in definitions.items():
         r = names.get(eid, {})
+        group = r.get("group") or ("自定义" if eid >= 90000 else "未分组")
+        extra: dict = {}
+        if group == VARIANT_GROUP:
+            race = variant_race(eid, r)
+            group = f"{VARIANT_GROUP} · {race}"
+            partner = _int_or(r.get("partner_id"), eid)
+            # a pair stays together, map tag (type 40) before its presence / icon (type 71)
+            extra = {"race": race, "groupSort": f"{VARIANT_GROUP} {VARIANT_RACES.index(race)}",
+                     "sort": min(eid, partner) * 10 + (0 if d.get("effectType") == 40 else 1)}
         out.append({
             "id": eid,
             "type": d.get("effectType"),
             "valueTypes": d.get("valueTypes"),
             "values": d.get("values"),
-            "group": r.get("group") or ("自定义" if eid >= 90000 else "未分组"),
+            "group": group,
+            **extra,
             "zh": r.get("name_zh") or f"效果 #{eid}",
             "en": r.get("name_en") or "",
             "community": r.get("community_name") or "",
