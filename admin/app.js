@@ -441,7 +441,7 @@ function renderEditor() {
   $("orderEmpty").classList.add("hidden"); $("orderEditor").classList.add("hidden");
   if (!p) return;
   $("pName").textContent = `#${p.index} ${pname(p)}`;
-  $("pMeta").textContent = `星区 ${p.sector || "?"} · 地貌 ${p.biome || "?"} · 底图归属 ${OWN[p.baseOwner] || p.baseOwner} · ${p.campaign ? "有战役" : "无战役（不出任务）"}${p.configured ? " · 已在 config.json 里修改" : ""}`;
+  $("pMeta").textContent = `星区 ${p.sector || "?"} · 地貌 ${p.biome || "?"}${p.terrain ? " · 地形 " + p.terrain : ""}${p.terrainHidden ? "（隐藏地形）" : ""} · 底图归属 ${OWN[p.baseOwner] || p.baseOwner} · ${p.campaign ? "有战役" : "无战役（不出任务）"}${p.configured ? " · 已在 config.json 里修改" : ""}`;
   const so = $("pOwner"); so.replaceChildren();
   for (const k of [1, 2, 3, 4]) so.append(el("option", { value: k, selected: draft.owner === k }, OWN[k] + (k === p.baseOwner ? "（底图）" : "")));
   $("pOwnerHint").textContent = draft.owner !== 1 && !draft.camp.on && !p.campaign ? "改成敌方后，服务器会自动加一条标准解放战役" : "";
@@ -939,6 +939,29 @@ const stars = (() => {
 applyLook();
 
 
+
+// ---------- 地形模板（data/terrains.json：165 条隐藏行 + 现有星球） ----------
+const REGION_ZH = { region_arctic: "冰川", region_coniferous: "针叶林", region_deciduous: "落叶林", region_magma: "熔岩", region_moor: "荒原",
+  region_oasis: "绿洲", region_primordial: "原始丛林", region_sandy: "沙漠", region_swamp: "沼泽", region_rift: "裂隙", region_bug_hiveworld: "虫巢",
+  region_superearth: "超级地球", region_generation_testing: "生成测试" };
+const TERRAIN_GROUP = { featured: "隐藏地形 · UVP / 寂域 / 教程（火星）/ 异常", dev: "隐藏地形 · 开发测试行 DEV", template: "隐藏地形 · 生态模板行（无名 / 通用）", unused: "隐藏地形 · 未上战场的星" };
+function hiddenTerrains() { return S.hiddenTerrains || (S.terrainPresets || []).map((t) => ({ ...t, kind: "featured" })); }
+function hiddenTerrain(h) { return hiddenTerrains().find((t) => t.settingsHash === h); }
+function regionZh(r) { return REGION_ZH[r] || (r || "").replace(/^region_/, ""); }
+function terrainLabel(t) {
+  const nm = t.zh ? `${t.zh} · ${t.name || ""} · ${t.debug}` : (t.name || "（无名）") + " · " + t.debug;
+  return `${nm} · ${t.setup}${t.region ? " / " + regionZh(t.region) : ""} · ${t.settingsHash}`;
+}
+function terrainDesc(h) {
+  if (!h) return "";
+  const t = hiddenTerrain(h);
+  if (t) return `隐藏地形：${t.name || "（无名）"}，debug ${t.debug}，setup ${t.setup}，region ${t.region || "?"}${t.row !== undefined ? `，planet_data 第 ${t.row} 行` : ""}${t.note ? "；" + t.note : ""}。` +
+    (t.name ? "名字按 debug_name 从 hd2-datamined 对上（build " + (S.terrainNameBuild || "26088801") + "），" : "") + "settingsHash 来自 host-ops catalog_data.c。";
+  const q = S.planets.find((p) => p.settingsHash === h && !p.terrainHidden);
+  if (q) return `现有星球 #${q.index} ${pname(q)} 的地形：${q.terrain || q.biome || "?"}（选它等于复制那颗星的名字和地形）。`;
+  return "目录外的 settingsHash：不在 438 行里，游戏里会怎样未知（实验）。";
+}
+
 // ---------- 自创星球 (config customPlanets) ----------
 const X_HELP = {
   new: "新建：用一个底图里没有的编号新增一颗星。settingsHash 选客户端里已有的地形模板（含 UVP、寂域源头、教程火星等隐藏行），游戏里的名字和地形都由它决定。服务器会同时写 planetInfos 和 planetStatus（同一编号、同一坐标）。保存后在「列表」里选中它，用原来的战役 / 城市分区 / 防守、效果和变种编辑器配置；任务组和具体任务由 host-ops F11 在入口星上选。【未验证】HellForge 下游戏是否接受新编号还没有实测。",
@@ -952,10 +975,10 @@ function renderCustom() {
   const list = S.customPlanets || [];
   if (!list.length) box.append(el("p", { class: "hint" }, "还没有自创星球或覆盖设置。"));
   for (const e of list) {
-    const preset = (S.terrainPresets || []).find((t) => t.settingsHash === e.settingsHash);
+    const preset = hiddenTerrain(e.settingsHash);
     box.append(el("div", { class: "prow" + (e.index === xSel ? " sel" : ""), onclick: () => pickCustom(e.index) },
       el("span", { class: "idx" }, "#" + e.index),
-      el("span", { class: "pn" }, customLabel(e), el("small", {}, preset ? " " + preset.name : (e.settingsHash ? " hash " + e.settingsHash : ""))),
+      el("span", { class: "pn" }, customLabel(e), el("small", {}, preset ? " " + (preset.name || preset.debug) : (e.settingsHash ? " hash " + e.settingsHash : ""))),
       el("span", { class: "kbadge" }, e.mode === "override" ? "覆盖" : "新建"),
       el("span", { class: "ec" }, e.hidden ? "原点" : (e.position ? `(${e.position.x}, ${e.position.y})` : ""))));
   }
@@ -974,7 +997,7 @@ function nextFreeIndex() {
 }
 $("btnNewCustom").addEventListener("click", () => {
   if (xDraft && xDirty() && !confirm("当前自创星球有未保存的修改，放弃？")) return;
-  const t = (S.terrainPresets || [])[0];
+  const t = hiddenTerrains()[0];
   xSel = "new"; xDraft = { index: nextFreeIndex(), mode: "new", label: t ? t.name + "（自创）" : "", settingsHash: t ? t.settingsHash : 0, hidden: true, initialOwner: 1, owner: 1 };
   xOrig = "{}"; renderCustom();
 });
@@ -1002,8 +1025,9 @@ function xChecks() {
   if (d.hidden) out.push(["info", "藏在原点 (0,0)：星图上和超级地球重叠，可以当 host-ops 入口星用（入口必须是战况里有的星）"]);
   if (d.unreachable) out.push(["warn", "1190「无法抵达」可能让这颗星不出任务"]);
   if ("planetNameId32" in d || "planetBiomeId32" in d) out.push(["warn", "planetNameId32 / planetBiomeId32 的含义没有核实"]);
-  const preset = (S.terrainPresets || []).find((t) => t.settingsHash === d.settingsHash);
-  if (d.settingsHash && !preset && !S.planets.some((p) => p.settingsHash === d.settingsHash)) out.push(["warn", "这个 settingsHash 不在预设和现有星球里（目录外，实验）"]);
+  const preset = hiddenTerrain(d.settingsHash);
+  if (d.settingsHash && !preset && !S.planets.some((p) => p.settingsHash === d.settingsHash)) out.push(["warn", "这个 settingsHash 不在 438 行目录（隐藏地形 + 现有星球）里，实验"]);
+  if (preset && preset.kind === "dev") out.push(["info", "DEV 开发测试行：开发用地图，能不能正常出任务未知"]);
   if (d.mode === "new") out.push(["info", "【未验证】HellForge 下游戏是否接受新编号、能否开局，需要在游戏里实测"]);
   for (const n of (S.customNotes || {})[String(d.index)] || []) out.push(["warn", "服务器（按已保存的配置）：" + n]);
   return out;
@@ -1016,11 +1040,9 @@ function renderCustomEditor() {
   $("xMeta").textContent = p ? `当前快照：settingsHash ${p.settingsHash} · 坐标 (${p.x}, ${p.y}) · ${OWN[p.owner] || p.owner} · ${p.campaign ? "有战役" : "无战役"}` : "保存后出现在列表和星图里";
   $("xHelp").textContent = X_HELP[d.mode] || "";
   $("xMode").value = d.mode; $("xIndex").value = d.index; $("xLabel").value = d.label || "";
-  const ps = $("xPreset"); ps.replaceChildren(el("option", { value: "" }, d.mode === "override" ? "（不改地形）" : "（自己填 settingsHash）"));
-  for (const t of S.terrainPresets || []) ps.append(el("option", { value: t.settingsHash, selected: t.settingsHash === d.settingsHash }, `${t.name} · ${t.zh} · ${t.settingsHash}`));
-  const donors = S.planets.filter((q) => q.settingsHash && !(S.terrainPresets || []).some((t) => t.settingsHash === q.settingsHash));
-  ps.append(el("optgroup", { label: "现有星球的地形" }, ...donors.map((q) => el("option", { value: q.settingsHash, selected: q.settingsHash === d.settingsHash && !(S.terrainPresets || []).some((t) => t.settingsHash === d.settingsHash) }, `#${q.index} ${pname(q)} · ${q.settingsHash}`))));
-  $("xPresetSrc").textContent = "预设来源：" + (S.terrainPresetSource || "");
+  renderTerrainSelect();
+  $("xPresetSrc").textContent = "地形来源：" + (S.terrainSource || S.terrainPresetSource || "");
+  $("xTerrainInfo").textContent = terrainDesc(d.settingsHash);
   $("xHash").value = d.settingsHash ?? ""; $("xRegions").value = d.copyRegionsFrom ?? "";
   $("xNameId").value = d.planetNameId32 ?? ""; $("xBiomeId").value = d.planetBiomeId32 ?? "";
   const pos = d.position || (p ? { x: p.x, y: p.y } : { x: 0, y: 0 });
@@ -1036,6 +1058,28 @@ function renderCustomEditor() {
   $("btnDeleteCustom").disabled = xSel === "new";
   $("btnEditCampaign").disabled = !p;
 }
+function renderTerrainSelect() {
+  const d = xDraft, ps = $("xPreset"), f = ($("xPresetFilter").value || "").trim().toLowerCase();
+  const ok = (label, h) => !f || h === d.settingsHash || label.toLowerCase().includes(f);
+  ps.replaceChildren(el("option", { value: "" }, d.mode === "override" ? "（不改地形）" : "（自己填 settingsHash）"));
+  const groups = new Map();
+  for (const t of hiddenTerrains()) {
+    const g = t.kind === "unused" ? `${TERRAIN_GROUP.unused} · ${regionZh(t.region)}` : (TERRAIN_GROUP[t.kind] || TERRAIN_GROUP.template);
+    const label = terrainLabel(t) + " " + (t.group || "") + (t.group === "tutorial" ? " 火星 mars" : "") + " 隐藏";
+    if (!ok(label, t.settingsHash)) continue;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(el("option", { value: t.settingsHash, selected: t.settingsHash === d.settingsHash }, terrainLabel(t)));
+  }
+  const n = [...groups.values()].reduce((a, b) => a + b.length, 0);
+  for (const [g, opts] of groups) ps.append(el("optgroup", { label: `${g}（${opts.length}）` }, ...opts));
+  const hid = new Set(hiddenTerrains().map((t) => t.settingsHash));
+  const seen = new Set();
+  const donors = S.planets.filter((q) => q.settingsHash && !hid.has(q.settingsHash) && !seen.has(q.settingsHash) && seen.add(q.settingsHash))
+    .map((q) => [q, `#${q.index} ${pname(q)} · ${q.terrain || q.biome || "?"} · ${q.settingsHash}`]).filter(([q, l]) => ok(l, q.settingsHash));
+  if (donors.length) ps.append(el("optgroup", { label: `现有星球的地形（${donors.length}）` }, ...donors.map(([q, l]) => el("option", { value: q.settingsHash, selected: q.settingsHash === d.settingsHash && !hid.has(d.settingsHash) }, l))));
+  $("xPresetFilter").title = f ? `筛出隐藏地形 ${n} 条、现有星球 ${donors.length} 颗` : `隐藏地形 ${hid.size} 条`;
+}
+$("xPresetFilter").addEventListener("input", () => { if (xDraft) renderTerrainSelect(); });
 function bindX(id, fn, ev) { $(id).addEventListener(ev || "change", (e) => { fn(e.target); renderCustomEditor(); }); }
 bindX("xMode", (t) => { xDraft.mode = t.value; });
 bindX("xIndex", (t) => { xDraft.index = Number(t.value); });

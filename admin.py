@@ -154,6 +154,7 @@ class Admin:
         self.auth = AdminAuth()
         self.planet_names = load_planet_names(war.data_dir)
         self.region_names = load_region_names(war.data_dir)
+        self.terrains = customplanets.load_terrains(war.data_dir)
         self.write_lock = threading.Lock()
         if self.auth.enabled:
             LOG.info("Admin panel enabled at /admin (token required; keep it behind HTTPS).")
@@ -312,6 +313,9 @@ class Admin:
         war_time = st["time"]
         custom_by_index = {e.get("index"): e for e in self.war.config.get("customPlanets") or []
                            if isinstance(e, dict) and _is_int(e.get("index"))}
+        terrain_by_hash = {t["settingsHash"]: t for t in self.terrains["hidden"]}
+        hidden_hashes = set(terrain_by_hash)
+        terrain_by_hash.update({v.get("settingsHash"): v for v in self.terrains["indexed"].values()})
         planets = []
         for p in infos:
             i = p.get("index")
@@ -328,6 +332,8 @@ class Admin:
                 "atOrigin": i != 0 and pos.get("x") == 0 and pos.get("y") == 0,
                 "sector": names.get("sector", ""),
                 "biome": names.get("biome", ""),
+                "terrain": (terrain_by_hash.get(p.get("settingsHash")) or {}).get("setup", ""),
+                "terrainHidden": p.get("settingsHash") in hidden_hashes,
                 "x": pos.get("x"), "y": pos.get("y"),
                 "disabled": bool(p.get("disabled")),
                 "baseOwner": base_owner.get(i),
@@ -372,6 +378,9 @@ class Admin:
             "baseIndices": sorted(i for i in self._base_indices() if _is_int(i)),
             "terrainPresets": customplanets.TERRAIN_PRESETS,
             "terrainPresetSource": customplanets.PRESET_SOURCE,
+            "hiddenTerrains": self.terrains["hidden"],
+            "terrainSource": self.terrains["scope"],
+            "terrainNameBuild": self.terrains.get("nameBuild"),
         }
 
     def preview(self) -> dict:

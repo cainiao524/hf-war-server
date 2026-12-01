@@ -198,6 +198,10 @@ class CustomPlanetAdmin(tc.Case):
         self.assertTrue(p["atOrigin"])
         self.assertEqual(p["zh"], "UVP 测试")
         self.assertTrue(st["terrainPresets"])
+        hidden = {t["settingsHash"]: t for t in st["hiddenTerrains"]}
+        self.assertIn(UVP_ALPHA, hidden)
+        self.assertTrue(p["terrainHidden"])
+        self.assertFalse(next(q for q in st["planets"] if q["index"] == 0)["terrainHidden"])
         # planet editor works on the new index (campaign + variant effects)
         code, r = self.call("POST", "/planet", {"index": 274, "owner": 2, "effects": [1243, 1245],
                                                  "campaign": {"campaign": True, "campaign_type": 0, "campaign_race": 2}})
@@ -237,3 +241,55 @@ class CustomPlanetAdmin(tc.Case):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TerrainCatalog(unittest.TestCase):
+    """data/terrains.json: every hidden planet_data row (tools/build_terrains.py)."""
+
+    def setUp(self):
+        self.t = customplanets.load_terrains(ROOT / "data")
+
+    def test_all_hidden_rows_present_and_unique(self):
+        hashes = [t["settingsHash"] for t in self.t["hidden"]]
+        self.assertEqual(len(hashes), 165)
+        self.assertEqual(len(set(hashes)), 165)
+        self.assertEqual(len(self.t["indexed"]), 273)
+        self.assertEqual(len(hashes) + len(self.t["indexed"]), 438)
+        for p in customplanets.TERRAIN_PRESETS:   # the old 9 presets are all in, marked featured
+            t = next(x for x in self.t["hidden"] if x["settingsHash"] == p["settingsHash"])
+            self.assertEqual(t["kind"], "featured")
+            self.assertEqual(t["debug"], p["debug"])
+            self.assertEqual(t["setup"], p["setup"])
+        self.assertEqual(self.t["hashBuild"], "25480438")
+
+    def test_hidden_rows_are_not_on_the_war_map_and_indexed_rows_match_official(self):
+        info = json.loads((ROOT / "data" / "official" / "warinfo.json").read_text(encoding="utf-8"))
+        live = {p["index"]: p["settingsHash"] for p in info["planetInfos"]}
+        hidden = {t["settingsHash"] for t in self.t["hidden"]}
+        self.assertFalse(hidden & set(live.values()))
+        for i, h in live.items():
+            self.assertEqual(self.t["indexed"][i]["settingsHash"], h, i)
+
+    def test_names_only_from_unique_debug_names(self):
+        by = {t["settingsHash"]: t for t in self.t["hidden"]}
+        self.assertEqual(by[3843221315]["name"], "VOID SOURCE PLANET")
+        self.assertEqual(by[1893896155]["name"], "UNDISCLOSED LOCATION")
+        for h in (487135181, 2442303658, 3894638699, 3900315277):   # planet_bug_hiveworld x4
+            self.assertNotIn("name", by[h])
+        self.assertNotIn("name", by[1776828403])   # datamined's planet_homeworld_superearth is an indexed row
+
+    @unittest.skipUnless(Path("/workspace/repos/HD2-Host-Operations/src/catalog_data.c").is_file()
+                         and Path("/workspace/repos/hd2-datamined/docs/tables/PLANET-INDEX-26088801.md").is_file(),
+                         "source repos only on the packaging box")
+    def test_generated_file_matches_sources(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import build_terrains
+        fresh = build_terrains.build(Path("/workspace/repos/HD2-Host-Operations"), Path("/workspace/repos/hd2-datamined"))
+        on_disk = json.loads((ROOT / "data" / "terrains.json").read_text(encoding="utf-8"))
+        self.assertEqual(fresh, on_disk)
+
+    def test_fallback_without_file(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            t = customplanets.load_terrains(d)
+        self.assertEqual(len(t["hidden"]), len(customplanets.TERRAIN_PRESETS))

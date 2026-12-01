@@ -61,6 +61,24 @@ TERRAIN_PRESETS = [
 PRESET_SOURCE = "HD2-Host-Operations src/catalog_data.c (game build 25480438); in-game use under HellForge unverified"
 
 
+def load_terrains(data_dir) -> dict:
+    """data/terrains.json (built by tools/build_terrains.py): every hidden planet_data row
+    (no war index) plus the terrain of each indexed row. Falls back to TERRAIN_PRESETS."""
+    from pathlib import Path
+    import json
+    path = Path(data_dir) / "terrains.json"
+    try:
+        body = json.loads(path.read_text(encoding="utf-8"))
+        hidden = [t for t in body.get("hidden") or [] if isinstance(t, dict) and _is_int(t.get("settingsHash"))]
+        indexed = {int(k): v for k, v in (body.get("indexed") or {}).items() if isinstance(v, dict)}
+        return {"hidden": hidden, "indexed": indexed, "scope": body.get("scope") or PRESET_SOURCE,
+                "hashBuild": body.get("hashBuild"), "nameBuild": body.get("nameBuild")}
+    except (OSError, ValueError):
+        hidden = [{"settingsHash": t["settingsHash"], "debug": t["debug"], "setup": t["setup"], "region": "",
+                   "name": t["name"], "zh": t["zh"], "kind": "featured"} for t in TERRAIN_PRESETS]
+        return {"hidden": hidden, "indexed": {}, "scope": PRESET_SOURCE, "hashBuild": "25480438", "nameBuild": None}
+
+
 def _is_int(v: Any) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 

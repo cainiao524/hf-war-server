@@ -142,12 +142,14 @@
         </div>
         <h3>地形模板</h3>
         <div class="cgrid">
-          <label class="wide">预设（隐藏行） <select id="xPreset"></select></label>
+          <label class="wide">地形模板（隐藏地形 / 现有星球） <select id="xPreset"></select></label>
+          <label>筛选 <input id="xPresetFilter" type="search" placeholder="UVP、DEV、moor、火星、#100…"></label>
           <label>settingsHash <input id="xHash" inputmode="numeric" placeholder="覆盖模式留空=不改"></label>
           <label>复制城市分区自 <input id="xRegions" type="number" min="0" step="1" placeholder="星球编号，可空"></label>
           <label title="WarInfo 字段，含义未核实；官方行多为 0 或 1441504339">planetNameId32（未核实） <input id="xNameId" inputmode="numeric" placeholder="空=默认"></label>
           <label title="WarInfo 字段，含义未核实；官方行都是 0">planetBiomeId32（未核实） <input id="xBiomeId" inputmode="numeric" placeholder="空=默认"></label>
         </div>
+        <p class="hint" id="xTerrainInfo"></p>
         <p class="hint" id="xPresetSrc"></p>
         <h3>位置</h3>
         <div class="cgrid">

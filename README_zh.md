@@ -60,6 +60,8 @@ config.json                默认配置：官方底图 + 虫窝世界 / 腐蚀 /
 config.examples/           calypso-open、calypso-lockdown、hive-world、caustic-noxious、void、frozen-base、custom-effect、custom-uvp（自创星球 + 264/265 挪出原点）
 tools/refresh_official.py  拉官方 Status/WarInfo/GWE/主令/新闻（只读）写到 data/official/
 tools/effects.py           查效果 ID：python3 tools/effects.py 腐蚀 / 1430 / --type 40 / --planets
+tools/build_terrains.py    重建 data/terrains.json（438 行地形：165 条隐藏行 + 273 颗现有星）
+data/terrains.json         地形模板目录（hash 来自 host-ops catalog_data.c build 25480438；名字来自 hd2-datamined 26088801）
 data/official/             官方底图（随包附带 2026-12-01 10:01 UTC+8 的一份）+ 315 条定义
 data/war-data.json         HellForge 冻结战况（frozen 底图）
 data/galactic-war-effects.json   HellForge 自带 25 条（只在官方文件缺某 ID 时补位）
@@ -180,6 +182,8 @@ sudo install -o hfwar -g hfwar -m 644 server.py admin.py campaigns.py customplan
 sudo install -d -o hfwar -g hfwar /opt/hf-war-server/config.examples && sudo install -o hfwar -g hfwar -m 644 config.examples/*.json /opt/hf-war-server/config.examples/
 sudo install -d -o hfwar -g hfwar /opt/hf-war-server/admin /opt/hf-war-server/docs /opt/hf-war-server/tests /opt/hf-war-server/tests/fixtures
 sudo install -o hfwar -g hfwar -m 644 admin/index.html admin/app.js admin/app.css /opt/hf-war-server/admin/
+sudo install -o hfwar -g hfwar -m 644 data/terrains.json /opt/hf-war-server/data/
+sudo install -d -o hfwar -g hfwar /opt/hf-war-server/tools && sudo install -o hfwar -g hfwar -m 644 tools/*.py /opt/hf-war-server/tools/
 sudo install -o hfwar -g hfwar -m 644 docs/*.png /opt/hf-war-server/docs/
 sudo install -o hfwar -g hfwar -m 644 tests/*.py /opt/hf-war-server/tests/
 sudo install -o hfwar -g hfwar -m 644 tests/fixtures/*.json /opt/hf-war-server/tests/fixtures/
@@ -397,7 +401,14 @@ CPV（`war-proxy/addon.py`）能稳定出任务，是因为它除了加效果，
 - `planetNameId32`、`planetBiomeId32` 可以填，但**含义未核实**（官方行多为 0 或 1441504339）。
 - 写错的条目会被跳过并记录，不会让快照失败。`validate.py` 会检查两行是否一致：编号重复、只在一边出现、坐标不同、waypoints 失效、字段不是整数。
 
-地形预设（面板下拉框）：取自 HD2-Host-Operations `src/catalog_data.c`（游戏 build 25480438）里没有战局编号的行：
+地形模板（面板下拉框）：客户端 `planet_data` 共 438 行 = 战场上 273 颗 + **165 条隐藏行**（没有战局编号）。全部放在 `data/terrains.json`，由 `tools/build_terrains.py` 生成：
+- settingsHash / debug_name / setup / region：只取自 HD2-Host-Operations `src/catalog_data.c`（游戏 build 25480438）。
+- 名字、planet_data 行号：取自 hd2-datamined `PLANET-INDEX-26088801.md`，**只在 debug_name 两边都唯一、而且 setup 一致时**才对上；对不上的显示「（无名）」（例如 4 条 `planet_bug_hiveworld`）。
+- 已核对：273 颗有编号的行和 `data/official/warinfo.json` 的 settingsHash 完全一致；165 条隐藏行没有一条出现在战场上。
+
+下拉框分组：「隐藏地形 · UVP / 寂域 / 教程（火星）/ 异常」(9)、「隐藏地形 · 开发测试行 DEV」(9)、「隐藏地形 · 生态模板行（无名 / 通用）」(33)、「隐藏地形 · 未上战场的星 · 冰川 / 针叶林 / … 」(114)，最后是「现有星球的地形」(273，选它等于借用那颗星的名字和地形)。旁边的「筛选」框可以按名字、debug_name、setup、hash 搜。选中后下方显示这一行的来源。
+
+常用的 9 条：
 
 | settingsHash | 名字 | setup |
 |---:|---|---|
@@ -413,7 +424,7 @@ CPV（`war-proxy/addon.py`）能稳定出任务，是因为它除了加效果，
 
 **未验证**：
 - HellForge 下游戏会不会接受新编号、显示出来、能不能开局、换 settingsHash 后地形和名字会不会变。目前只有第三方用官方后端加代理成功过（hd2-datamined PROXY-CAPABILITY-TEST-20261111：index 300 的 BICEP；100 号换 UVP ALPHA 地形），HF 路径没有测过。
-- 新版游戏的行是否和 25480438 一致。
+- 新版游戏的行是否和 25480438 一致；DEV 行、生态模板行、未上战场的星能不能正常出任务。
 
 **面板用法：**
 - 「自创星球」页：新建，或覆盖现有星球。可以选地形预设、填坐标、点「按坐标连最近 2 颗」、勾「藏到原点」或「挂 1190」、设归属和血量、复制城市分区。保存后点「编辑战役与变种」跳到列表里这颗星，用原来的编辑器配战役（标准解放、城市分区、防守）、效果和变种。

@@ -1,0 +1,2991 @@
+{
+ "scope": "Client planet_data rows. settingsHash/setup/region from HD2-Host-Operations src/catalog_data.c (game build 25480438); names/type from hd2-datamined PLANET-INDEX (26088801) joined by unique debug_name with matching setup. Whether HellForge/the current game build accepts each row is unverified.",
+ "hashBuild": "25480438",
+ "nameBuild": "26088801",
+ "hidden": [
+  {
+   "settingsHash": 721718208,
+   "debug": "planet_386",
+   "setup": "forest_deciduous_crimson",
+   "region": "region_deciduous",
+   "name": "UVP ALPHA",
+   "type": "deciduous",
+   "row": 386,
+   "group": "uvp",
+   "zh": "UVP 阿尔法（落叶林·绯红）",
+   "kind": "featured"
+  },
+  {
+   "settingsHash": 3860924039,
+   "debug": "planet_387",
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial",
+   "name": "UVP BETA",
+   "type": "primordial",
+   "row": 387,
+   "group": "uvp",
+   "zh": "UVP 贝塔（原始·死寂）",
+   "kind": "featured"
+  },
+  {
+   "settingsHash": 3756972388,
+   "debug": "planet_388",
+   "setup": "desert_oasis_bleak",
+   "region": "region_oasis",
+   "name": "UVP GAMMA",
+   "type": "oasis",
+   "row": 388,
+   "group": "uvp",
+   "zh": "UVP 伽马（绿洲·荒凉）",
+   "kind": "featured"
+  },
+  {
+   "settingsHash": 2621050767,
+   "debug": "planet_390",
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp",
+   "name": "UVP DELTA",
+   "type": "swamp",
+   "row": 389,
+   "group": "uvp",
+   "zh": "UVP 德尔塔（沼泽·幽魂）",
+   "kind": "featured"
+  },
+  {
+   "settingsHash": 3843221315,
+   "debug": "planet_dev_10",
+   "setup": "forest_rift_active",
+   "region": "region_rift",
+   "name": "VOID SOURCE PLANET",
+   "type": "rift",
+   "row": 431,
+   "group": "void",
+   "zh": "寂域源头星（rift）",
+   "kind": "featured"
+  },
+  {
+   "settingsHash": 3465898597,
+   "debug": "planet_forest_rift_active",
+   "setup": "forest_rift_active",
+   "region": "region_rift",
+   "type": "rift",
+   "row": 416,
+   "group": "void",
+   "zh": "rift 地形模板（无名）",
+   "kind": "featured"
+  },
+  {
+   "settingsHash": 1893896155,
+   "debug": "planet_tutorial",
+   "setup": "tutorial",
+   "region": "region_sandy",
+   "name": "UNDISCLOSED LOCATION",
+   "type": "sandy",
+   "row": 420,
+   "group": "tutorial",
+   "zh": "教程地形（星图显示为火星）",
+   "kind": "featured"
+  },
+  {
+   "settingsHash": 982935642,
+   "debug": "planet_tutorial_02",
+   "setup": "tutorial_02",
+   "region": "region_primordial",
+   "name": "UNDISCLOSED LOCATION",
+   "type": "primordial",
+   "row": 421,
+   "group": "tutorial",
+   "zh": "教程地形 2",
+   "kind": "featured"
+  },
+  {
+   "settingsHash": 1321031843,
+   "debug": "planet_380",
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic",
+   "name": "ANOMALOUS SYSTEM",
+   "type": "arctic",
+   "row": 380,
+   "group": "anomalous",
+   "zh": "异常星系（冰川）",
+   "kind": "featured"
+  },
+  {
+   "settingsHash": 3990945853,
+   "debug": "planet_dev_01",
+   "setup": "forest_deciduous_autumn",
+   "region": "region_deciduous",
+   "name": "DEV_01",
+   "type": "deciduous",
+   "row": 422,
+   "kind": "dev"
+  },
+  {
+   "settingsHash": 3828432844,
+   "debug": "planet_dev_02",
+   "setup": "forest_deciduous_base",
+   "region": "region_deciduous",
+   "name": "DEV_02",
+   "type": "deciduous",
+   "row": 423,
+   "kind": "dev"
+  },
+  {
+   "settingsHash": 2391509311,
+   "debug": "planet_dev_04",
+   "setup": "forest_deciduous_autumn",
+   "region": "region_deciduous",
+   "name": "DEV_04",
+   "type": "deciduous",
+   "row": 425,
+   "kind": "dev"
+  },
+  {
+   "settingsHash": 3685868535,
+   "debug": "planet_dev_05",
+   "setup": "forest_deciduous_base",
+   "region": "region_deciduous",
+   "name": "DEV_05",
+   "type": "deciduous",
+   "row": 426,
+   "kind": "dev"
+  },
+  {
+   "settingsHash": 4172053662,
+   "debug": "planet_dev_07",
+   "setup": "forest_deciduous_crimson",
+   "region": "region_deciduous",
+   "name": "DEV_07",
+   "type": "deciduous",
+   "row": 428,
+   "kind": "dev"
+  },
+  {
+   "settingsHash": 2174423588,
+   "debug": "planet_dev_08",
+   "setup": "forest_deciduous_base",
+   "region": "region_deciduous",
+   "name": "DEV_08",
+   "type": "deciduous",
+   "row": 429,
+   "kind": "dev"
+  },
+  {
+   "settingsHash": 2740025151,
+   "debug": "planet_dev_03",
+   "setup": "desert_oasis_base",
+   "region": "region_oasis",
+   "name": "DEV_03",
+   "type": "oasis",
+   "row": 424,
+   "kind": "dev"
+  },
+  {
+   "settingsHash": 2748759648,
+   "debug": "planet_dev_06",
+   "setup": "desert_oasis_base",
+   "region": "region_oasis",
+   "name": "DEV_06",
+   "type": "oasis",
+   "row": 427,
+   "kind": "dev"
+  },
+  {
+   "settingsHash": 703506709,
+   "debug": "planet_dev_09",
+   "setup": "desert_oasis_bleak",
+   "region": "region_oasis",
+   "name": "DEV_09",
+   "type": "oasis",
+   "row": 430,
+   "kind": "dev"
+  },
+  {
+   "settingsHash": 2627332343,
+   "debug": "planet_arctic_cyberstan",
+   "setup": "arctic_cyberstan",
+   "region": "region_arctic",
+   "type": "arctic",
+   "row": 390,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 1838271887,
+   "debug": "planet_arctic_glacier_base",
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic",
+   "type": "arctic",
+   "row": 391,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 638110234,
+   "debug": "planet_arctic_glacier_coldrocky",
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic",
+   "type": "arctic",
+   "row": 392,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 487135181,
+   "debug": "planet_bug_hiveworld",
+   "setup": "bug_hiveworld",
+   "region": "region_bug_hiveworld",
+   "note": "debug_name 在 catalog 里出现 4 次，无法按名字对应",
+   "kind": "template"
+  },
+  {
+   "settingsHash": 2442303658,
+   "debug": "planet_bug_hiveworld",
+   "setup": "bug_hiveworld",
+   "region": "region_bug_hiveworld",
+   "note": "debug_name 在 catalog 里出现 4 次，无法按名字对应",
+   "kind": "template"
+  },
+  {
+   "settingsHash": 3894638699,
+   "debug": "planet_bug_hiveworld",
+   "setup": "bug_hiveworld",
+   "region": "region_bug_hiveworld",
+   "note": "debug_name 在 catalog 里出现 4 次，无法按名字对应",
+   "kind": "template"
+  },
+  {
+   "settingsHash": 3900315277,
+   "debug": "planet_bug_hiveworld",
+   "setup": "bug_hiveworld",
+   "region": "region_bug_hiveworld",
+   "note": "debug_name 在 catalog 里出现 4 次，无法按名字对应",
+   "kind": "template"
+  },
+  {
+   "settingsHash": 2100206204,
+   "debug": "planet_forest_coniferous_base",
+   "setup": "forest_coniferous_base",
+   "region": "region_coniferous",
+   "type": "coniferous",
+   "row": 403,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 3973023754,
+   "debug": "planet_forest_deciduous_autumn",
+   "setup": "forest_deciduous_autumn",
+   "region": "region_deciduous",
+   "type": "deciduous",
+   "row": 404,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 839493170,
+   "debug": "planet_forest_deciduous_base",
+   "setup": "forest_deciduous_base",
+   "region": "region_deciduous",
+   "type": "deciduous",
+   "row": 405,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 2612672794,
+   "debug": "planet_forest_deciduous_crimson",
+   "setup": "forest_deciduous_crimson",
+   "region": "region_deciduous",
+   "type": "deciduous",
+   "row": 406,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 1413440747,
+   "debug": "planet_generation_testing",
+   "setup": "bug_hiveworld",
+   "region": "region_generation_testing",
+   "type": "bug_hiveworld",
+   "row": 432,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 4125730959,
+   "debug": "planet_desert_magma_base",
+   "setup": "desert_magma_base",
+   "region": "region_magma",
+   "type": "magma",
+   "row": 394,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 3450067110,
+   "debug": "planet_forest_moor_arid",
+   "setup": "forest_moor_arid",
+   "region": "region_moor",
+   "type": "moor",
+   "row": 407,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 1389686288,
+   "debug": "planet_forest_moor_base",
+   "setup": "forest_moor_base",
+   "region": "region_moor",
+   "type": "moor",
+   "row": 408,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 902359892,
+   "debug": "planet_forest_moor_red",
+   "setup": "forest_moor_red",
+   "region": "region_moor",
+   "type": "moor",
+   "row": 409,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 584272944,
+   "debug": "planet_forest_moor_tundra",
+   "setup": "forest_moor_tundra",
+   "region": "region_moor",
+   "type": "moor",
+   "row": 410,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 1640169839,
+   "debug": "planet_desert_oasis_base",
+   "setup": "desert_oasis_base",
+   "region": "region_oasis",
+   "type": "oasis",
+   "row": 395,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 293058952,
+   "debug": "planet_desert_oasis_bleak",
+   "setup": "desert_oasis_bleak",
+   "region": "region_oasis",
+   "type": "oasis",
+   "row": 396,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 1383762373,
+   "debug": "planet_forest_primordial_blue",
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial",
+   "type": "primordial",
+   "row": 413,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 1341206145,
+   "debug": "planet_forest_primordial_dead",
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial",
+   "type": "primordial",
+   "row": 414,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 752016260,
+   "debug": "planet_forest_primordial_purple",
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial",
+   "type": "primordial",
+   "row": 415,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 1046304993,
+   "debug": "planet_primordial_01",
+   "setup": "primordial_01",
+   "region": "region_primordial",
+   "type": "primordial",
+   "row": 411,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 3087944000,
+   "debug": "planet_primordial_base_bug",
+   "setup": "primordial_base_bug",
+   "region": "region_primordial",
+   "name": "MERIDIA",
+   "type": "primordial",
+   "row": 412,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 4065501043,
+   "debug": "planet_desert_sandy_acid",
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy",
+   "type": "sandy",
+   "row": 397,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 726381918,
+   "debug": "planet_desert_sandy_base",
+   "setup": "desert_sandy_base",
+   "region": "region_sandy",
+   "type": "sandy",
+   "row": 398,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 1019569949,
+   "debug": "planet_desert_sandy_klen_dahth_2",
+   "setup": "desert_sandy_klen_dahth_2",
+   "region": "region_sandy",
+   "type": "sandy",
+   "row": 399,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 1657395632,
+   "debug": "planet_desert_sandy_mineral",
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy",
+   "type": "sandy",
+   "row": 400,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 3822147543,
+   "debug": "planet_desert_sandy_moon",
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy",
+   "type": "sandy",
+   "row": 401,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 205330875,
+   "debug": "planet_desert_sandy_spiky",
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy",
+   "type": "sandy",
+   "row": 402,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 1776828403,
+   "debug": "planet_homeworld_superearth",
+   "setup": "homeworld_superearth",
+   "region": "region_superearth",
+   "kind": "template"
+  },
+  {
+   "settingsHash": 46552461,
+   "debug": "planet_forest_swamp_base",
+   "setup": "forest_swamp_base",
+   "region": "region_swamp",
+   "type": "swamp",
+   "row": 417,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 2539875090,
+   "debug": "planet_forest_swamp_haunted",
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp",
+   "type": "swamp",
+   "row": 418,
+   "kind": "template"
+  },
+  {
+   "settingsHash": 352961341,
+   "debug": "planet_006",
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic",
+   "name": "MERIDIAN IIa",
+   "type": "arctic",
+   "row": 6,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2822176416,
+   "debug": "planet_252",
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic",
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2792842826,
+   "debug": "planet_291",
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic",
+   "name": "TANDEM",
+   "type": "arctic",
+   "row": 291,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3118907831,
+   "debug": "planet_292",
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic",
+   "name": "RETRIBUTARY",
+   "type": "arctic",
+   "row": 292,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2974582451,
+   "debug": "planet_326",
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic",
+   "name": "GENERATION",
+   "type": "arctic",
+   "row": 326,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 4225545023,
+   "debug": "planet_329",
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic",
+   "name": "LOGISTICAE",
+   "type": "arctic",
+   "row": 329,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2956267651,
+   "debug": "planet_330",
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic",
+   "name": "STOLTHET",
+   "type": "arctic",
+   "row": 330,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 4283005796,
+   "debug": "planet_341",
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic",
+   "name": "WILE",
+   "type": "arctic",
+   "row": 341,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3781016616,
+   "debug": "planet_365",
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic",
+   "name": "LINDOME",
+   "type": "arctic",
+   "row": 365,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2281137684,
+   "debug": "planet_369",
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic",
+   "type": "arctic",
+   "row": 369,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 10324412,
+   "debug": "planet_370",
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic",
+   "name": "URECTEM",
+   "type": "arctic",
+   "row": 370,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 539364379,
+   "debug": "planet_276",
+   "setup": "forest_coniferous_base",
+   "region": "region_coniferous",
+   "name": "WORTHY I",
+   "type": "coniferous",
+   "row": 276,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2994862260,
+   "debug": "planet_277",
+   "setup": "forest_coniferous_base",
+   "region": "region_coniferous",
+   "name": "PINE TAR",
+   "type": "coniferous",
+   "row": 277,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2157554849,
+   "debug": "planet_290",
+   "setup": "forest_coniferous_base",
+   "region": "region_coniferous",
+   "name": "SUPERIORIA LV",
+   "type": "coniferous",
+   "row": 290,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 939299113,
+   "debug": "planet_295",
+   "setup": "forest_coniferous_base",
+   "region": "region_coniferous",
+   "name": "AQUILA XXXII",
+   "type": "coniferous",
+   "row": 295,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1797727633,
+   "debug": "planet_308",
+   "setup": "forest_coniferous_base",
+   "region": "region_coniferous",
+   "name": "FAMILY-FRIEND",
+   "type": "coniferous",
+   "row": 308,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 499915819,
+   "debug": "planet_309",
+   "setup": "forest_coniferous_base",
+   "region": "region_coniferous",
+   "name": "NASCENCE",
+   "type": "coniferous",
+   "row": 309,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 357264243,
+   "debug": "planet_319",
+   "setup": "forest_coniferous_base",
+   "region": "region_coniferous",
+   "name": "LYNX LYNX",
+   "type": "coniferous",
+   "row": 319,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 635797345,
+   "debug": "planet_327",
+   "setup": "forest_coniferous_base",
+   "region": "region_coniferous",
+   "name": "CIVILITY",
+   "type": "coniferous",
+   "row": 327,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1669152006,
+   "debug": "planet_375",
+   "setup": "forest_coniferous_base",
+   "region": "region_coniferous",
+   "name": "PENNYBRIDGE",
+   "type": "coniferous",
+   "row": 375,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1231236069,
+   "debug": "planet_282",
+   "setup": "forest_deciduous_autumn",
+   "region": "region_deciduous",
+   "name": "SERENDIPITY XI",
+   "type": "deciduous",
+   "row": 282,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1640052698,
+   "debug": "planet_299",
+   "setup": "forest_deciduous_base",
+   "region": "region_deciduous",
+   "name": "HOPEFUL",
+   "type": "deciduous",
+   "row": 299,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1586523119,
+   "debug": "planet_306",
+   "setup": "forest_deciduous_base",
+   "region": "region_deciduous",
+   "name": "TERRENE",
+   "type": "deciduous",
+   "row": 306,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3822560341,
+   "debug": "planet_307",
+   "setup": "forest_deciduous_autumn",
+   "region": "region_deciduous",
+   "name": "ARABILITY",
+   "type": "deciduous",
+   "row": 307,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1267519632,
+   "debug": "planet_310",
+   "setup": "forest_deciduous_base",
+   "region": "region_deciduous",
+   "name": "FLEDGE",
+   "type": "deciduous",
+   "row": 310,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1556929234,
+   "debug": "planet_314",
+   "setup": "forest_deciduous_autumn",
+   "region": "region_deciduous",
+   "name": "GILE",
+   "type": "deciduous",
+   "row": 314,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 694418289,
+   "debug": "planet_315",
+   "setup": "forest_deciduous_base",
+   "region": "region_deciduous",
+   "name": "LAMB'S PATCH",
+   "type": "deciduous",
+   "row": 315,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 90283719,
+   "debug": "planet_318",
+   "setup": "forest_deciduous_base",
+   "region": "region_deciduous",
+   "name": "ANDWELL",
+   "type": "deciduous",
+   "row": 318,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 312754351,
+   "debug": "planet_321",
+   "setup": "forest_deciduous_base",
+   "region": "region_deciduous",
+   "name": "AUSPICE",
+   "type": "deciduous",
+   "row": 321,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1387273604,
+   "debug": "planet_372",
+   "setup": "forest_deciduous_base",
+   "region": "region_deciduous",
+   "name": "MONHEIM",
+   "type": "deciduous",
+   "row": 372,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2378790132,
+   "debug": "planet_373",
+   "setup": "forest_deciduous_autumn",
+   "region": "region_deciduous",
+   "name": "DUNOONIA",
+   "type": "deciduous",
+   "row": 373,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1096398337,
+   "debug": "planet_169",
+   "setup": "desert_magma_base",
+   "region": "region_magma",
+   "name": "CURSA",
+   "type": "magma",
+   "row": 169,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 4231826668,
+   "debug": "planet_195",
+   "setup": "desert_magma_base",
+   "region": "region_magma",
+   "name": "KARON BAY",
+   "type": "magma",
+   "row": 195,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1730154803,
+   "debug": "planet_224",
+   "setup": "desert_magma_base",
+   "region": "region_magma",
+   "name": "OROTH",
+   "type": "magma",
+   "row": 224,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2995599666,
+   "debug": "planet_300",
+   "setup": "desert_magma_base",
+   "region": "region_magma",
+   "name": "BICEP",
+   "type": "magma",
+   "row": 300,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 662854011,
+   "debug": "planet_301",
+   "setup": "desert_magma_base",
+   "region": "region_magma",
+   "name": "ADRENAL 8",
+   "type": "magma",
+   "row": 301,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 666353454,
+   "debug": "planet_302",
+   "setup": "desert_magma_base",
+   "region": "region_magma",
+   "name": "NEW WISDOM",
+   "type": "magma",
+   "row": 302,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2136773246,
+   "debug": "planet_036",
+   "setup": "forest_moor_arid",
+   "region": "region_moor",
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1486045487,
+   "debug": "planet_287",
+   "setup": "forest_moor_red",
+   "region": "region_moor",
+   "type": "moor",
+   "row": 287,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1108826348,
+   "debug": "planet_288",
+   "setup": "forest_moor_arid",
+   "region": "region_moor",
+   "name": "COLUMBIDAE",
+   "type": "moor",
+   "row": 288,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3544477981,
+   "debug": "planet_289",
+   "setup": "forest_moor_base",
+   "region": "region_moor",
+   "name": "PIPIONEM",
+   "type": "moor",
+   "row": 289,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 4060269695,
+   "debug": "planet_296",
+   "setup": "forest_moor_base",
+   "region": "region_moor",
+   "name": "ELIGIBLE",
+   "type": "moor",
+   "row": 296,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3548580792,
+   "debug": "planet_298",
+   "setup": "forest_moor_arid",
+   "region": "region_moor",
+   "name": "LINK B",
+   "type": "moor",
+   "row": 298,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 559027961,
+   "debug": "planet_320",
+   "setup": "forest_moor_arid",
+   "region": "region_moor",
+   "name": "ALMINA IV",
+   "type": "moor",
+   "row": 320,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 835280806,
+   "debug": "planet_324",
+   "setup": "forest_moor_red",
+   "region": "region_moor",
+   "name": "SATELLARIA",
+   "type": "moor",
+   "row": 324,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3766232050,
+   "debug": "planet_328",
+   "setup": "forest_moor_base",
+   "region": "region_moor",
+   "name": "SCUTUM CANIS LUPUS",
+   "type": "moor",
+   "row": 328,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1317273314,
+   "debug": "planet_333",
+   "setup": "forest_moor_tundra",
+   "region": "region_moor",
+   "name": "EMBOLD",
+   "type": "moor",
+   "row": 333,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 925874448,
+   "debug": "planet_335",
+   "setup": "forest_moor_base",
+   "region": "region_moor",
+   "name": "LAMBAST",
+   "type": "moor",
+   "row": 335,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1371866141,
+   "debug": "planet_336",
+   "setup": "forest_moor_red",
+   "region": "region_moor",
+   "name": "THRASH IV",
+   "type": "moor",
+   "row": 336,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 642854317,
+   "debug": "planet_343",
+   "setup": "forest_moor_red",
+   "region": "region_moor",
+   "type": "moor",
+   "row": 343,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 957113655,
+   "debug": "planet_344",
+   "setup": "forest_moor_red",
+   "region": "region_moor",
+   "name": "PIEA",
+   "type": "moor",
+   "row": 344,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1538639048,
+   "debug": "planet_345",
+   "setup": "forest_moor_base",
+   "region": "region_moor",
+   "name": "HUSARIA",
+   "type": "moor",
+   "row": 345,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 280001593,
+   "debug": "planet_353",
+   "setup": "forest_moor_base",
+   "region": "region_moor",
+   "type": "moor",
+   "row": 353,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 417099853,
+   "debug": "planet_367",
+   "setup": "forest_moor_base",
+   "region": "region_moor",
+   "name": "NIBIRU",
+   "type": "moor",
+   "row": 367,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3084757731,
+   "debug": "planet_374",
+   "setup": "forest_moor_base",
+   "region": "region_moor",
+   "name": "PAYONG",
+   "type": "moor",
+   "row": 374,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3638342106,
+   "debug": "planet_379",
+   "setup": "forest_moor_tundra",
+   "region": "region_moor",
+   "name": "RUINED SYSTEM",
+   "type": "moor",
+   "row": 379,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1557881004,
+   "debug": "planet_381",
+   "setup": "forest_moor_arid",
+   "region": "region_moor",
+   "name": "CONCEALED SYSTEM",
+   "type": "moor",
+   "row": 381,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 4097379787,
+   "debug": "planet_382",
+   "setup": "forest_moor_tundra",
+   "region": "region_moor",
+   "name": "E-710-RICH SYSTEM",
+   "type": "moor",
+   "row": 382,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1606226206,
+   "debug": "planet_383",
+   "setup": "forest_moor_red",
+   "region": "region_moor",
+   "name": "ANNIHILATED SYSTEM",
+   "type": "moor",
+   "row": 383,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1406573183,
+   "debug": "planet_384",
+   "setup": "forest_moor_base",
+   "region": "region_moor",
+   "name": "VITAL SYSTEM",
+   "type": "moor",
+   "row": 384,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 943068451,
+   "debug": "planet_275",
+   "setup": "desert_oasis_base",
+   "region": "region_oasis",
+   "name": "HETT",
+   "type": "oasis",
+   "row": 275,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3148797885,
+   "debug": "planet_280",
+   "setup": "desert_oasis_base",
+   "region": "region_oasis",
+   "name": "CALEFACTORIA",
+   "type": "oasis",
+   "row": 280,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 4046521716,
+   "debug": "planet_331",
+   "setup": "desert_oasis_base",
+   "region": "region_oasis",
+   "name": "AVILA",
+   "type": "oasis",
+   "row": 331,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2872263469,
+   "debug": "planet_332",
+   "setup": "desert_oasis_base",
+   "region": "region_oasis",
+   "name": "MANDILARIA",
+   "type": "oasis",
+   "row": 332,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 4135188973,
+   "debug": "planet_338",
+   "setup": "desert_oasis_base",
+   "region": "region_oasis",
+   "name": "TOR E",
+   "type": "oasis",
+   "row": 338,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1555026222,
+   "debug": "planet_347",
+   "setup": "desert_oasis_base",
+   "region": "region_oasis",
+   "name": "MINERVA",
+   "type": "oasis",
+   "row": 347,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 4130121765,
+   "debug": "planet_056",
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial",
+   "name": "ARLIA",
+   "type": "primordial",
+   "row": 56,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1569522965,
+   "debug": "planet_138",
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial",
+   "name": "ADHAFERA SECUNDUS",
+   "type": "primordial",
+   "row": 138,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 641745001,
+   "debug": "planet_142",
+   "setup": "forest_primordial_base",
+   "region": "region_primordial",
+   "name": "ALADFAR CXI",
+   "type": "primordial",
+   "row": 142,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 945664053,
+   "debug": "planet_176",
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial",
+   "name": "ERRANT",
+   "type": "primordial",
+   "row": 176,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2542431771,
+   "debug": "planet_283",
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial",
+   "name": "BANKABILITY",
+   "type": "primordial",
+   "row": 283,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2426410233,
+   "debug": "planet_285",
+   "setup": "forest_primordial_base",
+   "region": "region_primordial",
+   "name": "PROBARE",
+   "type": "primordial",
+   "row": 285,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1249196326,
+   "debug": "planet_286",
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial",
+   "name": "CYGNIA III",
+   "type": "primordial",
+   "row": 286,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 40826223,
+   "debug": "planet_294",
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial",
+   "name": "WATCHDOG 5",
+   "type": "primordial",
+   "row": 294,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2437002548,
+   "debug": "planet_297",
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial",
+   "name": "PROBABILITY",
+   "type": "primordial",
+   "row": 297,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1344759552,
+   "debug": "planet_311",
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial",
+   "name": "SAMMELSURIUM",
+   "type": "primordial",
+   "row": 311,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2076606288,
+   "debug": "planet_316",
+   "setup": "forest_primordial_base",
+   "region": "region_primordial",
+   "name": "FRAKENEERIA",
+   "type": "primordial",
+   "row": 316,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3074955678,
+   "debug": "planet_322",
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial",
+   "name": "RAYSTING",
+   "type": "primordial",
+   "row": 322,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2459737800,
+   "debug": "planet_325",
+   "setup": "forest_primordial_base",
+   "region": "region_primordial",
+   "name": "DOUBLET II",
+   "type": "primordial",
+   "row": 325,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 458291410,
+   "debug": "planet_337",
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial",
+   "name": "MIQÉ",
+   "type": "primordial",
+   "row": 337,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3625072224,
+   "debug": "planet_339",
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial",
+   "name": "PHANTOM 1",
+   "type": "primordial",
+   "row": 339,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 792705719,
+   "debug": "planet_340",
+   "setup": "forest_primordial_base",
+   "region": "region_primordial",
+   "name": "SPOYLE",
+   "type": "primordial",
+   "row": 340,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1003822495,
+   "debug": "planet_350",
+   "setup": "forest_primordial_base",
+   "region": "region_primordial",
+   "name": "PESTIS",
+   "type": "primordial",
+   "row": 350,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 600607323,
+   "debug": "planet_355",
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial",
+   "name": "CONLON COLONY",
+   "type": "primordial",
+   "row": 355,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2371182145,
+   "debug": "planet_364",
+   "setup": "forest_primordial_base",
+   "region": "region_primordial",
+   "name": "MOMO-1",
+   "type": "primordial",
+   "row": 364,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 745407869,
+   "debug": "planet_366",
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial",
+   "name": "BOHUS",
+   "type": "primordial",
+   "row": 366,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3897302531,
+   "debug": "planet_371",
+   "setup": "forest_primordial_base",
+   "region": "region_primordial",
+   "name": "MÖNSTERÅS II",
+   "type": "primordial",
+   "row": 371,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2198453495,
+   "debug": "planet_376",
+   "setup": "forest_primordial_base",
+   "region": "region_primordial",
+   "name": "UNKNOWN SYSTEM",
+   "type": "primordial",
+   "row": 376,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3717376507,
+   "debug": "planet_377",
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial",
+   "name": "UNREGISTERED SYSTEM",
+   "type": "primordial",
+   "row": 377,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 4169407650,
+   "debug": "planet_378",
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial",
+   "name": "UNMAPPED SYSTEM",
+   "type": "primordial",
+   "row": 378,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3064614513,
+   "debug": "planet_023",
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy",
+   "name": "THE BUG QUARANTINE",
+   "type": "sandy",
+   "row": 23,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 36406352,
+   "debug": "planet_161",
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy",
+   "name": "CHARA",
+   "type": "sandy",
+   "row": 161,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3757403334,
+   "debug": "planet_278",
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy",
+   "name": "LONE",
+   "type": "sandy",
+   "row": 278,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3265059383,
+   "debug": "planet_279",
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy",
+   "name": "PEONY",
+   "type": "sandy",
+   "row": 279,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 563995798,
+   "debug": "planet_284",
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy",
+   "name": "ARGENTIS",
+   "type": "sandy",
+   "row": 284,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 279293045,
+   "debug": "planet_293",
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy",
+   "name": "DEFENSIBLE",
+   "type": "sandy",
+   "row": 293,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3791008976,
+   "debug": "planet_312",
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy",
+   "name": "BALLOT",
+   "type": "sandy",
+   "row": 312,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 457459722,
+   "debug": "planet_313",
+   "setup": "desert_sandy_base",
+   "region": "region_sandy",
+   "name": "RESILIENCE",
+   "type": "sandy",
+   "row": 313,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2127508003,
+   "debug": "planet_317",
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy",
+   "name": "SHIRAHAMA",
+   "type": "sandy",
+   "row": 317,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2473967507,
+   "debug": "planet_323",
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy",
+   "name": "NOSSER",
+   "type": "sandy",
+   "row": 323,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1260646010,
+   "debug": "planet_346",
+   "setup": "desert_sandy_base",
+   "region": "region_sandy",
+   "name": "OSTEHOVEL",
+   "type": "sandy",
+   "row": 346,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 23809574,
+   "debug": "planet_349",
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy",
+   "type": "sandy",
+   "row": 349,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1655533806,
+   "debug": "planet_351",
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy",
+   "name": "AMITTERE",
+   "type": "sandy",
+   "row": 351,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 440274794,
+   "debug": "planet_352",
+   "setup": "desert_sandy_base",
+   "region": "region_sandy",
+   "name": "VINGE",
+   "type": "sandy",
+   "row": 352,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 912524883,
+   "debug": "planet_354",
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy",
+   "name": "KORV",
+   "type": "sandy",
+   "row": 354,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3556243646,
+   "debug": "planet_356",
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy",
+   "name": "DEECON",
+   "type": "sandy",
+   "row": 356,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3512826333,
+   "debug": "planet_357",
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy",
+   "name": "SVITJOD",
+   "type": "sandy",
+   "row": 357,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 2453835909,
+   "debug": "planet_358",
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy",
+   "type": "sandy",
+   "row": 358,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 4238148929,
+   "debug": "planet_359",
+   "setup": "desert_sandy_base",
+   "region": "region_sandy",
+   "name": "VACCA",
+   "type": "sandy",
+   "row": 359,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1597423767,
+   "debug": "planet_360",
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy",
+   "name": "OTUR",
+   "type": "sandy",
+   "row": 360,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 36651719,
+   "debug": "planet_362",
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy",
+   "name": "SIRIUS II",
+   "type": "sandy",
+   "row": 362,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 1550292276,
+   "debug": "planet_363",
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy",
+   "name": "HAMMARBY",
+   "type": "sandy",
+   "row": 363,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3634094425,
+   "debug": "planet_368",
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy",
+   "name": "GUNNAR",
+   "type": "sandy",
+   "row": 368,
+   "kind": "unused"
+  },
+  {
+   "settingsHash": 3315509438,
+   "debug": "planet_385",
+   "setup": "desert_sandy_base",
+   "region": "region_sandy",
+   "name": "UNINHABITABLE SYSTEM",
+   "type": "sandy",
+   "row": 385,
+   "kind": "unused"
+  }
+ ],
+ "indexed": {
+  "0": {
+   "settingsHash": 897386910,
+   "setup": "homeworld_superearth",
+   "region": "region_superearth"
+  },
+  "1": {
+   "settingsHash": 3621417917,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "2": {
+   "settingsHash": 2543303604,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "3": {
+   "settingsHash": 2768073863,
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy"
+  },
+  "4": {
+   "settingsHash": 158585041,
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial"
+  },
+  "5": {
+   "settingsHash": 1008084099,
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy"
+  },
+  "6": {
+   "settingsHash": 167872110,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "7": {
+   "settingsHash": 1138804949,
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy"
+  },
+  "8": {
+   "settingsHash": 3550298780,
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy"
+  },
+  "9": {
+   "settingsHash": 1025193891,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "10": {
+   "settingsHash": 2767954873,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "11": {
+   "settingsHash": 688773671,
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy"
+  },
+  "12": {
+   "settingsHash": 160818366,
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial"
+  },
+  "13": {
+   "settingsHash": 2877873656,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "14": {
+   "settingsHash": 1529228469,
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic"
+  },
+  "15": {
+   "settingsHash": 3749877391,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "16": {
+   "settingsHash": 4254371037,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "17": {
+   "settingsHash": 2273175182,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "18": {
+   "settingsHash": 3088889549,
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy"
+  },
+  "19": {
+   "settingsHash": 768352347,
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic"
+  },
+  "20": {
+   "settingsHash": 1299274778,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "21": {
+   "settingsHash": 3992185257,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "22": {
+   "settingsHash": 160106209,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "23": {
+   "settingsHash": 1257502272,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "24": {
+   "settingsHash": 2862366365,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "25": {
+   "settingsHash": 1812451556,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "26": {
+   "settingsHash": 4068066596,
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp"
+  },
+  "27": {
+   "settingsHash": 2585302931,
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic"
+  },
+  "28": {
+   "settingsHash": 3650236983,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "29": {
+   "settingsHash": 410562438,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "30": {
+   "settingsHash": 3538905431,
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial"
+  },
+  "31": {
+   "settingsHash": 529527934,
+   "setup": "forest_moor_arid",
+   "region": "region_moor"
+  },
+  "32": {
+   "settingsHash": 3945891756,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "33": {
+   "settingsHash": 3266374354,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "34": {
+   "settingsHash": 3551496165,
+   "setup": "hellmire",
+   "region": "region_moor"
+  },
+  "35": {
+   "settingsHash": 2640422831,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "36": {
+   "settingsHash": 3407890530,
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp"
+  },
+  "37": {
+   "settingsHash": 760056919,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "38": {
+   "settingsHash": 1831450049,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "39": {
+   "settingsHash": 298165685,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "40": {
+   "settingsHash": 2146401321,
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy"
+  },
+  "41": {
+   "settingsHash": 3508924100,
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp"
+  },
+  "42": {
+   "settingsHash": 2243203717,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "43": {
+   "settingsHash": 1678797801,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "44": {
+   "settingsHash": 3404343820,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "45": {
+   "settingsHash": 2969736642,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "46": {
+   "settingsHash": 1438199726,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "47": {
+   "settingsHash": 2013504640,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "48": {
+   "settingsHash": 2525961073,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "49": {
+   "settingsHash": 2151164116,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "50": {
+   "settingsHash": 3265310936,
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy"
+  },
+  "51": {
+   "settingsHash": 4148701638,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "52": {
+   "settingsHash": 1756822119,
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy"
+  },
+  "53": {
+   "settingsHash": 438925458,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "54": {
+   "settingsHash": 4190033207,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "55": {
+   "settingsHash": 3951456049,
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic"
+  },
+  "56": {
+   "settingsHash": 207323189,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "57": {
+   "settingsHash": 3674393208,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "58": {
+   "settingsHash": 430094434,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "59": {
+   "settingsHash": 1018677806,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "60": {
+   "settingsHash": 2414771368,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "61": {
+   "settingsHash": 635122119,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "62": {
+   "settingsHash": 3508592390,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "63": {
+   "settingsHash": 4056948497,
+   "setup": "forest_moor_arid",
+   "region": "region_moor"
+  },
+  "64": {
+   "settingsHash": 215016124,
+   "setup": "forest_primordial_base_bug",
+   "region": "region_primordial"
+  },
+  "65": {
+   "settingsHash": 3293929397,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "66": {
+   "settingsHash": 1750606702,
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy"
+  },
+  "67": {
+   "settingsHash": 3882819373,
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp"
+  },
+  "68": {
+   "settingsHash": 1223630977,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "69": {
+   "settingsHash": 2115544264,
+   "setup": "forest_moor_arid",
+   "region": "region_moor"
+  },
+  "70": {
+   "settingsHash": 4206815834,
+   "setup": "forest_moor_arid",
+   "region": "region_moor"
+  },
+  "71": {
+   "settingsHash": 2898292715,
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp"
+  },
+  "72": {
+   "settingsHash": 922433838,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "73": {
+   "settingsHash": 3238002446,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "74": {
+   "settingsHash": 670993741,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "75": {
+   "settingsHash": 2729833133,
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy"
+  },
+  "76": {
+   "settingsHash": 910588397,
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy"
+  },
+  "77": {
+   "settingsHash": 2112907641,
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial"
+  },
+  "78": {
+   "settingsHash": 1886266372,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "79": {
+   "settingsHash": 1391690878,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "80": {
+   "settingsHash": 3659340575,
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial"
+  },
+  "81": {
+   "settingsHash": 572365311,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "82": {
+   "settingsHash": 4009717368,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "83": {
+   "settingsHash": 2623879324,
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic"
+  },
+  "84": {
+   "settingsHash": 1076755284,
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy"
+  },
+  "85": {
+   "settingsHash": 912379297,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "86": {
+   "settingsHash": 2598991571,
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy"
+  },
+  "87": {
+   "settingsHash": 49391513,
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp"
+  },
+  "88": {
+   "settingsHash": 2299441253,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "89": {
+   "settingsHash": 2695815635,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "90": {
+   "settingsHash": 1922612740,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "91": {
+   "settingsHash": 3172148623,
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp"
+  },
+  "92": {
+   "settingsHash": 3602852408,
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic"
+  },
+  "93": {
+   "settingsHash": 3515684391,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "94": {
+   "settingsHash": 997855239,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "95": {
+   "settingsHash": 910436923,
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial"
+  },
+  "96": {
+   "settingsHash": 2306843160,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "97": {
+   "settingsHash": 4011448258,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "98": {
+   "settingsHash": 3533355425,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "99": {
+   "settingsHash": 104621771,
+   "setup": "forest_deciduous_autumn",
+   "region": "region_deciduous"
+  },
+  "100": {
+   "settingsHash": 3515299681,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "101": {
+   "settingsHash": 3115954791,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "102": {
+   "settingsHash": 1017957570,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "103": {
+   "settingsHash": 1398996417,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "104": {
+   "settingsHash": 701410047,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "105": {
+   "settingsHash": 2344219187,
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial"
+  },
+  "106": {
+   "settingsHash": 1496025116,
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic"
+  },
+  "107": {
+   "settingsHash": 696145979,
+   "setup": "forest_moor_arid",
+   "region": "region_moor"
+  },
+  "108": {
+   "settingsHash": 435094671,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "109": {
+   "settingsHash": 2131959183,
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy"
+  },
+  "110": {
+   "settingsHash": 412801448,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "111": {
+   "settingsHash": 255676170,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "112": {
+   "settingsHash": 2442155408,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "113": {
+   "settingsHash": 3407029244,
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial"
+  },
+  "114": {
+   "settingsHash": 975759959,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "115": {
+   "settingsHash": 101741274,
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial"
+  },
+  "116": {
+   "settingsHash": 2654907023,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "117": {
+   "settingsHash": 2580049274,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "118": {
+   "settingsHash": 612402065,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "119": {
+   "settingsHash": 248400433,
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy"
+  },
+  "120": {
+   "settingsHash": 1423930789,
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy"
+  },
+  "121": {
+   "settingsHash": 429955586,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "122": {
+   "settingsHash": 137703244,
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy"
+  },
+  "123": {
+   "settingsHash": 1156965013,
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp"
+  },
+  "124": {
+   "settingsHash": 2435651414,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "125": {
+   "settingsHash": 2875368439,
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy"
+  },
+  "126": {
+   "settingsHash": 2706883571,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "127": {
+   "settingsHash": 2003553249,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "128": {
+   "settingsHash": 2658926073,
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy"
+  },
+  "129": {
+   "settingsHash": 1231076923,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "130": {
+   "settingsHash": 984145086,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "131": {
+   "settingsHash": 3921453955,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "132": {
+   "settingsHash": 3215655918,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "133": {
+   "settingsHash": 997215371,
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic"
+  },
+  "134": {
+   "settingsHash": 2282459618,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "135": {
+   "settingsHash": 1937725917,
+   "setup": "forest_moor_arid",
+   "region": "region_moor"
+  },
+  "136": {
+   "settingsHash": 3715077297,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "137": {
+   "settingsHash": 4017257734,
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial"
+  },
+  "138": {
+   "settingsHash": 1534729714,
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial"
+  },
+  "139": {
+   "settingsHash": 3213455987,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "140": {
+   "settingsHash": 2830340410,
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial"
+  },
+  "141": {
+   "settingsHash": 1297056046,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "142": {
+   "settingsHash": 1526977116,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "143": {
+   "settingsHash": 770159872,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "144": {
+   "settingsHash": 232742202,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "145": {
+   "settingsHash": 784275392,
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy"
+  },
+  "146": {
+   "settingsHash": 1986037000,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "147": {
+   "settingsHash": 2935376141,
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial"
+  },
+  "148": {
+   "settingsHash": 3228999359,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "149": {
+   "settingsHash": 3482441182,
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy"
+  },
+  "150": {
+   "settingsHash": 3480296110,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "151": {
+   "settingsHash": 1043181,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "152": {
+   "settingsHash": 572242261,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "153": {
+   "settingsHash": 1192040123,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "154": {
+   "settingsHash": 457558822,
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial"
+  },
+  "155": {
+   "settingsHash": 2655630774,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "156": {
+   "settingsHash": 3531149629,
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy"
+  },
+  "157": {
+   "settingsHash": 2007360508,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "158": {
+   "settingsHash": 2564387350,
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic"
+  },
+  "159": {
+   "settingsHash": 1159313659,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "160": {
+   "settingsHash": 2695598028,
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy"
+  },
+  "161": {
+   "settingsHash": 1109752394,
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy"
+  },
+  "162": {
+   "settingsHash": 4171074231,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "163": {
+   "settingsHash": 1270268663,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "164": {
+   "settingsHash": 575825411,
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic"
+  },
+  "165": {
+   "settingsHash": 3031668844,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "166": {
+   "settingsHash": 3692735566,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "167": {
+   "settingsHash": 3517952761,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "168": {
+   "settingsHash": 3604506896,
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy"
+  },
+  "169": {
+   "settingsHash": 356540875,
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic"
+  },
+  "170": {
+   "settingsHash": 3087050848,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "171": {
+   "settingsHash": 2036924050,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "172": {
+   "settingsHash": 2254239637,
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp"
+  },
+  "173": {
+   "settingsHash": 1039531899,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "174": {
+   "settingsHash": 1730968584,
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial"
+  },
+  "175": {
+   "settingsHash": 3461540330,
+   "setup": "forest_moor_arid",
+   "region": "region_moor"
+  },
+  "176": {
+   "settingsHash": 3671746797,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "177": {
+   "settingsHash": 1969390828,
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial"
+  },
+  "178": {
+   "settingsHash": 3856827013,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "179": {
+   "settingsHash": 386932878,
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic"
+  },
+  "180": {
+   "settingsHash": 2517847560,
+   "setup": "forest_moor_arid",
+   "region": "region_moor"
+  },
+  "181": {
+   "settingsHash": 1581052380,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "182": {
+   "settingsHash": 4182360890,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "183": {
+   "settingsHash": 2078192573,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "184": {
+   "settingsHash": 1722929190,
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy"
+  },
+  "185": {
+   "settingsHash": 101839064,
+   "setup": "forest_moor_arid",
+   "region": "region_moor"
+  },
+  "186": {
+   "settingsHash": 2563880739,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "187": {
+   "settingsHash": 1697634205,
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp"
+  },
+  "188": {
+   "settingsHash": 1366049074,
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp"
+  },
+  "189": {
+   "settingsHash": 4234355218,
+   "setup": "forest_moor_arid",
+   "region": "region_moor"
+  },
+  "190": {
+   "settingsHash": 2097290850,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "191": {
+   "settingsHash": 3764590020,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "192": {
+   "settingsHash": 3052439858,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "193": {
+   "settingsHash": 2845725342,
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy"
+  },
+  "194": {
+   "settingsHash": 3837447591,
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic"
+  },
+  "195": {
+   "settingsHash": 1126502547,
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy"
+  },
+  "196": {
+   "settingsHash": 3244992775,
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial"
+  },
+  "197": {
+   "settingsHash": 1806559160,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "198": {
+   "settingsHash": 2831860380,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "199": {
+   "settingsHash": 2016899055,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "200": {
+   "settingsHash": 2071495162,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "201": {
+   "settingsHash": 996779072,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "202": {
+   "settingsHash": 1982461871,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "203": {
+   "settingsHash": 3161413384,
+   "setup": "forest_moor_arid",
+   "region": "region_moor"
+  },
+  "204": {
+   "settingsHash": 964201429,
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial"
+  },
+  "205": {
+   "settingsHash": 319528443,
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp"
+  },
+  "206": {
+   "settingsHash": 1805868079,
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial"
+  },
+  "207": {
+   "settingsHash": 2174989502,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "208": {
+   "settingsHash": 1125831687,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "209": {
+   "settingsHash": 2595930801,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "210": {
+   "settingsHash": 1644011282,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "211": {
+   "settingsHash": 301092871,
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial"
+  },
+  "212": {
+   "settingsHash": 1344035939,
+   "setup": "hiveworld_moor_base",
+   "region": "region_bug_hiveworld"
+  },
+  "213": {
+   "settingsHash": 2798506372,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "214": {
+   "settingsHash": 2529588949,
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial"
+  },
+  "215": {
+   "settingsHash": 2633633039,
+   "setup": "forest_moor_arid",
+   "region": "region_moor"
+  },
+  "216": {
+   "settingsHash": 3575106066,
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial"
+  },
+  "217": {
+   "settingsHash": 1050117740,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "218": {
+   "settingsHash": 1272337220,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "219": {
+   "settingsHash": 1029706994,
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy"
+  },
+  "220": {
+   "settingsHash": 4039961663,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "221": {
+   "settingsHash": 3290149632,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "222": {
+   "settingsHash": 3795087598,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "223": {
+   "settingsHash": 4053031948,
+   "setup": "forest_moor_tundra",
+   "region": "region_moor"
+  },
+  "224": {
+   "settingsHash": 3659425534,
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy"
+  },
+  "225": {
+   "settingsHash": 433678065,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "226": {
+   "settingsHash": 1377257553,
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy"
+  },
+  "227": {
+   "settingsHash": 264536752,
+   "setup": "forest_rift_active",
+   "region": "region_rift"
+  },
+  "228": {
+   "settingsHash": 3709894755,
+   "setup": "desert_sandy_mineral",
+   "region": "region_sandy"
+  },
+  "229": {
+   "settingsHash": 449319042,
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp"
+  },
+  "230": {
+   "settingsHash": 1531805760,
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy"
+  },
+  "231": {
+   "settingsHash": 3472221087,
+   "setup": "forest_primordial_blue",
+   "region": "region_primordial"
+  },
+  "232": {
+   "settingsHash": 31903659,
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy"
+  },
+  "233": {
+   "settingsHash": 728004013,
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial"
+  },
+  "234": {
+   "settingsHash": 33972203,
+   "setup": "forest_primordial_base",
+   "region": "region_primordial"
+  },
+  "235": {
+   "settingsHash": 3339959103,
+   "setup": "arctic_glacier_coldrocky",
+   "region": "region_arctic"
+  },
+  "236": {
+   "settingsHash": 3478070727,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "237": {
+   "settingsHash": 1923795699,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "238": {
+   "settingsHash": 2658611086,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "239": {
+   "settingsHash": 2659689769,
+   "setup": "tien_kwan",
+   "region": "region_arctic"
+  },
+  "240": {
+   "settingsHash": 1049999007,
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial"
+  },
+  "241": {
+   "settingsHash": 2216912817,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "242": {
+   "settingsHash": 260933067,
+   "setup": "desert_sandy_spiky",
+   "region": "region_sandy"
+  },
+  "243": {
+   "settingsHash": 230950549,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "244": {
+   "settingsHash": 17046409,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "245": {
+   "settingsHash": 3825459240,
+   "setup": "desert_sandy_acid",
+   "region": "region_sandy"
+  },
+  "246": {
+   "settingsHash": 229350423,
+   "setup": "arctic_glacier_base",
+   "region": "region_arctic"
+  },
+  "247": {
+   "settingsHash": 1554138344,
+   "setup": "forest_moor_arid",
+   "region": "region_moor"
+  },
+  "248": {
+   "settingsHash": 1826401325,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "249": {
+   "settingsHash": 2165203458,
+   "setup": "forest_swamp_base",
+   "region": "region_swamp"
+  },
+  "250": {
+   "settingsHash": 714233297,
+   "setup": "forest_moor_red",
+   "region": "region_moor"
+  },
+  "251": {
+   "settingsHash": 252504470,
+   "setup": "forest_primordial_purple",
+   "region": "region_primordial"
+  },
+  "252": {
+   "settingsHash": 2360232252,
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy"
+  },
+  "253": {
+   "settingsHash": 1524642040,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "254": {
+   "settingsHash": 3789806846,
+   "setup": "forest_swamp_haunted",
+   "region": "region_swamp"
+  },
+  "255": {
+   "settingsHash": 3809134104,
+   "setup": "desert_sandy_moon",
+   "region": "region_sandy"
+  },
+  "256": {
+   "settingsHash": 4020204519,
+   "setup": "desert_sandy_base",
+   "region": "region_sandy"
+  },
+  "257": {
+   "settingsHash": 1588671273,
+   "setup": "forest_moor_base",
+   "region": "region_moor"
+  },
+  "258": {
+   "settingsHash": 843081973,
+   "setup": "hiveworld_sandy_base",
+   "region": "region_bug_hiveworld"
+  },
+  "259": {
+   "settingsHash": 3966660905,
+   "setup": "hiveworld_moor_tundra",
+   "region": "region_bug_hiveworld"
+  },
+  "260": {
+   "settingsHash": 3923589145,
+   "setup": "arctic_cyberstan",
+   "region": "region_arctic"
+  },
+  "261": {
+   "settingsHash": 3487417548,
+   "setup": "desert_magma_base",
+   "region": "region_magma"
+  },
+  "262": {
+   "settingsHash": 1143730827,
+   "setup": "desert_magma_base",
+   "region": "region_magma"
+  },
+  "264": {
+   "settingsHash": 3117259984,
+   "setup": "desert_magma_base",
+   "region": "region_magma"
+  },
+  "265": {
+   "settingsHash": 3060137094,
+   "setup": "desert_magma_base",
+   "region": "region_magma"
+  },
+  "266": {
+   "settingsHash": 1316898847,
+   "setup": "desert_magma_base",
+   "region": "region_magma"
+  },
+  "267": {
+   "settingsHash": 3844933373,
+   "setup": "desert_oasis_base",
+   "region": "region_oasis"
+  },
+  "268": {
+   "settingsHash": 1653510998,
+   "setup": "forest_deciduous_base",
+   "region": "region_deciduous"
+  },
+  "269": {
+   "settingsHash": 224163544,
+   "setup": "forest_deciduous_base",
+   "region": "region_deciduous"
+  },
+  "270": {
+   "settingsHash": 2807946366,
+   "setup": "desert_oasis_base",
+   "region": "region_oasis"
+  },
+  "271": {
+   "settingsHash": 2871915822,
+   "setup": "desert_oasis_base",
+   "region": "region_oasis"
+  },
+  "272": {
+   "settingsHash": 1367796466,
+   "setup": "forest_deciduous_autumn",
+   "region": "region_deciduous"
+  },
+  "273": {
+   "settingsHash": 1616302990,
+   "setup": "forest_primordial_dead",
+   "region": "region_primordial"
+  }
+ }
+}
