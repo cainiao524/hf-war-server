@@ -14,7 +14,10 @@ class SearchableDropdowns(unittest.TestCase):
         self.assertIn('new Event("change", { bubbles: true })', js)
         for k in ("ArrowDown", "ArrowUp", "Enter", "Escape"):
             self.assertIn(f'"{k}"', js)
-        self.assertIn("LIMIT = 300", js)
+        # no result cap: every match is rendered (terrain templates ~440 rows), nothing hidden
+        self.assertNotIn("LIMIT", js)
+        self.assertNotIn("条没显示", js)
+        self.assertIn("items = hit;", js)
         self.assertIn(".combo-o.hi", css)
 
 

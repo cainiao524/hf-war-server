@@ -97,6 +97,45 @@ class RegionBuild(tc.Case):
         camp = [c for c in snap["status"]["campaigns"] if c["planetIndex"] == 4]
         self.assertEqual(camp[0]["type"], 3)
 
+    def test_auto_liberation_fills_missing_region_status(self):
+        # owner set to an enemy without campaign keys (legacy auto-liberation): cities get Status rows
+        cfg = {"base": "official", "customPlanets": [{"index": 274, "settingsHash": UVP_ALPHA, "owner": 2, "regions": [
+            {"settingsHash": EAGLEOPOLIS}, {"settingsHash": TRANSCENDENCE}]}],
+            "planets": [{"index": 274, "owner": 2}]}
+        w, snap = self.build(cfg)
+        _defs, rows = regions_of(snap, 274)
+        self.assertEqual([(r["regionIndex"], r["owner"], r["health"], r["isAvailable"], r["availabilityFactor"]) for r in rows],
+                         [(0, 2, 300000, True, 1), (1, 2, 1000000, True, 1)])
+        self.assertTrue(any(c["planetIndex"] == 274 and c["type"] == 0 for c in snap["status"]["campaigns"]))
+        self.assertTrue(any("自动解放：补了 2 个" in n for n in w.campaign_notes.get(274, [])))
+        self.assertEqual([n for n in validate.planet_checks(snap) if "egion" in n], [])
+
+    def test_auto_liberation_keeps_explicit_region_status(self):
+        cfg = {"base": "official", "customPlanets": [{"index": 274, "settingsHash": UVP_ALPHA, "owner": 3, "regions": [
+            {"settingsHash": EAGLEOPOLIS, "status": {"owner": 1, "health": 5000, "isAvailable": False}},
+            {"settingsHash": TRANSCENDENCE}]}],
+            "planets": [{"index": 274, "owner": 3}]}
+        _w, snap = self.build(cfg)
+        _defs, rows = regions_of(snap, 274)
+        self.assertEqual([(r["regionIndex"], r["owner"], r["health"], r["isAvailable"]) for r in rows],
+                         [(0, 1, 5000, False), (1, 3, 1000000, True)])
+
+    def test_auto_liberation_on_official_planet_without_rows(self):
+        # #125 has 3 WarInfo regions and no Status rows in the official base (Super Earth held)
+        _w, snap0 = self.build({"base": "official"})
+        defs, rows0 = regions_of(snap0, 125)
+        self.assertEqual((len(defs), rows0), (3, []))
+        _w, snap = self.build({"base": "official", "planets": [{"index": 125, "owner": 4}]})
+        _defs, rows = regions_of(snap, 125)
+        self.assertEqual(sorted((r["regionIndex"], r["owner"], r["isAvailable"]) for r in rows), [(0, 4, True), (1, 4, True), (2, 4, True)])
+
+    def test_auto_liberation_leaves_native_rows(self):
+        _w, snap0 = self.build({"base": "official"})
+        _d, before = regions_of(snap0, 7)
+        _w, snap = self.build({"base": "official", "planets": [{"index": 7, "owner": 4}]})
+        _d, after = regions_of(snap, 7)
+        self.assertEqual(sorted(map(repr, before)), sorted(map(repr, after)))
+
     def test_regions_win_over_copy(self):
         cfg = {"base": "official", "customPlanets": [{"index": 274, "settingsHash": UVP_ALPHA, "copyRegionsFrom": 0,
                                                       "regions": [{"settingsHash": EAGLEOPOLIS}]}]}

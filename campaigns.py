@@ -269,6 +269,35 @@ def patch_planet_regions(regions: Any, definitions: Any, target: dict, skipped: 
     return len(replacements) + len(additions)
 
 
+def add_missing_regions(status: dict, definitions: list | None, planet: int, race: int) -> int:
+    """Status rows for a planet's defined regions that have none: enemy-held, available, half health.
+
+    Same values as the initialize_regions path; rows already in Status (native, or an explicit
+    customPlanets region status) are left exactly as they are. Returns how many rows were added.
+    """
+    if definitions is None or race not in ENEMY_RACES:
+        return 0
+    rows = status.get("planetRegions")
+    if not isinstance(rows, list):
+        rows = status["planetRegions"] = []
+    have = {r.get("regionIndex") for r in rows if isinstance(r, dict) and r.get("planetIndex") == planet}
+    added = 0
+    seen: set = set()
+    for row in definitions:
+        if not isinstance(row, dict) or row.get("planetIndex") != planet:
+            continue
+        index, maximum = row.get("regionIndex"), row.get("maxHealth")
+        if type(index) is not int or index < 0 or index in have or index in seen:
+            continue
+        if type(maximum) is not int or maximum <= 1:
+            continue
+        seen.add(index)
+        rows.append(dict(planetIndex=planet, regionIndex=index, owner=race, health=maximum // 2, players=0,
+                         regerPerSecond=0, isAvailable=True, availabilityFactor=1))
+        added += 1
+    return added
+
+
 def enemy_for_plan(target: dict, planet: dict, campaigns: list, entries: list) -> int | None:
     for race in (target["campaign_race"], target["owner"]):
         if race in (2, 3, 4):

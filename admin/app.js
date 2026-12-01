@@ -320,7 +320,7 @@ function renderOfficialRegions(p) {
   const tbl = el("table", { class: "cregion-table" });
   const thead = document.createElement("thead");
   const hr = document.createElement("tr");
-  for (const h of ["城市", "分区", "规格", "settingsHash", "归属", "血量", "可进入"]) hr.append(el("th", {}, h));
+  for (const h of ["城市", "分区", "规格", "settingsHash", "flags", "归属", "血量", "可进入", "可用度"]) hr.append(el("th", {}, h));
   thead.append(hr); tbl.append(thead);
   const tb = document.createElement("tbody");
   for (const d of defs) {
@@ -331,9 +331,11 @@ function renderOfficialRegions(p) {
     tr.append(el("td", {}, String(d.regionIndex)));
     tr.append(el("td", {}, d.sizeZh || d.size || (d.regionSize == null ? "—" : "规格 " + d.regionSize)));
     tr.append(el("td", { class: "hash" }, d.settingsHash == null ? "—" : String(d.settingsHash)));
+    tr.append(el("td", {}, d.flags == null ? "—" : String(d.flags)));
     tr.append(el("td", {}, s ? (OWN[s.owner] || String(s.owner)) : "（尚未写入 Status）"));
     tr.append(el("td", {}, s && s.health != null ? Number(s.health).toLocaleString() : "—"));
     tr.append(el("td", {}, s ? (s.isAvailable ? "是" : "否") : "—"));
+    tr.append(el("td", {}, s && s.availabilityFactor != null ? String(s.availabilityFactor) : "—"));
     tb.append(tr);
   }
   tbl.append(tb);
@@ -1174,8 +1176,19 @@ function tplLabel(c) {
   const pl = planet(c.planetIndex);
   return `${c.name || "（未知名）"} · ${c.sizeZh || "规格 " + c.regionSize} · 血量 ${Number(c.maxHealth).toLocaleString()}${c.flags ? " · flags " + c.flags : ""} · 来自 #${c.planetIndex} ${pl ? pname(pl) : ""} 第 ${c.regionIndex} 格 · ${c.settingsHash}`;
 }
+// The enemy race a planet is fought against (owner, else its campaign / campaign config), 0 = none.
+function enemyRace(p) {
+  if ([2, 3, 4].includes(p.owner)) return p.owner;
+  const c = (p.campaigns || []).find((x) => [2, 3, 4].includes(x.race));
+  if (c) return c.race;
+  const cc = p.campaignConfig || {};
+  return [2, 3, 4].includes(cc.campaign_race) ? cc.campaign_race : 0;
+}
 function rChecks(p) {
   const out = [];
+  const live = Object.fromEntries((p.regions || []).map((r) => [r.regionIndex, r]));
+  const enemy = enemyRace(p);
+  const fights = enemy && (p.campaign || (p.campaigns || []).length || (p.campaignConfig || {}).campaign === true || (p.campaignConfig || {}).force_open === true || [2, 3, 4].includes(p.owner));
   if (rDraft.length > 8) out.push(["warn", `${rDraft.length} 个分区：官方单星最多 8 个，更多能不能显示未知`]);
   const seen = new Map();
   rDraft.forEach((r, i) => {
@@ -1188,6 +1201,17 @@ function rChecks(p) {
       if (st.health !== undefined && !(Number.isInteger(st.health) && st.health >= 0 && st.health <= mh)) out.push(["err", `第 ${i} 格：血量要是 0..${mh} 的整数`]);
       if (st.availabilityFactor !== undefined && !(st.availabilityFactor >= 0 && st.availabilityFactor <= 1)) out.push(["err", `第 ${i} 格：可用度要在 0..1`]);
     }
+    const cur = st || live[i];
+    if (!cur) {
+      if (fights) out.push(["info", `第 ${i} 格：还没有分区状态行；保存后服务器按战役补上（${OWN[enemy]}占领、可进入）`]);
+      else out.push(["warn", `第 ${i} 格：没有分区状态行（Status），游戏里不会出这个城市的行动。把「状态」改成「自定」并选敌方归属，或给这颗星开战役`]);
+    } else if (enemy && cur.owner === 1 && cur.isAvailable !== false) {
+      out.push(["warn", `第 ${i} 格：归属超级地球。官方数据里敌方星上的超级地球城市都是「不可进入」（已解放），一般不出城市行动；要打城市就把归属改成${OWN[enemy]}`]);
+    } else if (cur.isAvailable === false) {
+      out.push(["info", `第 ${i} 格：不可进入，游戏里这个城市不出行动`]);
+    }
+    const fl = r.flags ?? regionTpl(r.settingsHash)?.flags ?? 0;
+    if (fl === 1 && enemy !== 3) out.push(["warn", `第 ${i} 格：flags=1。官方只有生化斯坦 8 城和 #158 第 3 格是 1（推断是机器人巨型工厂类分区）；敌人不是机器人时可能不出城市任务，建议把 flags 改成 0（未实测）`]);
     if (!regionTpl(r.settingsHash)) out.push(["warn", `第 ${i} 格：${r.settingsHash} 不在官方分区目录里，客户端可能没有这个模板（实验）`]);
     if (seen.has(r.settingsHash)) out.push(["warn", `第 ${i} 格和第 ${seen.get(r.settingsHash)} 格是同一个模板（同名城市）`]);
     else seen.set(r.settingsHash, i);
@@ -1215,7 +1239,7 @@ function renderRegionEditor(p) {
     const size = el("select", { onchange: upd((t) => { r.regionSize = Number(t.value); }) },
       ...[3, 2, 1, 0].map((k) => el("option", { value: k, selected: (r.regionSize ?? tpl?.regionSize ?? 2) === k }, SIZE_ZH[k])));
     const st = r.status;
-    const mode = el("select", { onchange: upd((t) => { if (t.value === "keep") delete r.status; else r.status = r.status || { owner: 1, health: r.maxHealth ?? tpl?.maxHealth ?? SIZE_HP[r.regionSize ?? 2], isAvailable: true, availabilityFactor: 1 }; }) },
+    const mode = el("select", { onchange: upd((t) => { if (t.value === "keep") delete r.status; else r.status = r.status || { owner: enemyRace(p) || 1, health: r.maxHealth ?? tpl?.maxHealth ?? SIZE_HP[r.regionSize ?? 2], isAvailable: true, availabilityFactor: 1 }; }) },
       el("option", { value: "keep", selected: !st }, live[i] ? "保留当前" : "不写"), el("option", { value: "set", selected: !!st }, "自定"));
     const owner = el("select", { disabled: !st, onchange: upd((t) => { r.status.owner = Number(t.value); }) },
       ...(!st && !live[i] ? [el("option", { value: "", selected: true }, "—")] : []),
@@ -1278,8 +1302,8 @@ $("btnRegReset").addEventListener("click", () => { if (confirm("删掉这颗星�
 // The native <select> stays the source of truth (options are still built by the code above); this only
 // replaces its popup. Picking sets select.value and fires "change" like a native pick.
 const combo = (() => {
-  const LIMIT = 300;
-  let box = null, input = null, listEl = null, cur = null, items = [], hi = -1;
+  // No result cap: every matching option is rendered (the longest list, terrains, is ~440 rows).
+  let box = null, input = null, listEl = null, cur = null, items = [], rows = [], hi = -1;
   function build() {
     box = el("div", { class: "combo hidden", role: "dialog" });
     input = el("input", { type: "search", class: "combo-q", placeholder: "输入筛选：名称 / ID / hash…", autocomplete: "off", spellcheck: "false" });
@@ -1305,24 +1329,28 @@ const combo = (() => {
     const terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const all = optionsOf(cur);
     const hit = all.filter(({ o, g }) => { const s = (o.textContent + " " + o.value + " " + g).toLowerCase(); return terms.every((t) => s.includes(t)); });
-    items = hit.slice(0, LIMIT);
-    listEl.replaceChildren();
+    items = hit;
+    rows = [];
+    hi = -1;
+    const frag = document.createDocumentFragment();
     let lastG = null;
     items.forEach((it, i) => {
-      if (it.g !== lastG) { lastG = it.g; if (it.g) listEl.append(el("div", { class: "combo-g" }, it.g)); }
+      if (it.g !== lastG) { lastG = it.g; if (it.g) frag.append(el("div", { class: "combo-g" }, it.g)); }
       const row = el("div", { class: "combo-o" + (it.o.selected ? " cur" : "") + (it.o.disabled ? " dis" : ""), role: "option", "data-i": i,
-        onclick: () => pick(i), onmousemove: () => setHi(i) }, it.o.textContent || "（空）");
-      listEl.append(row);
+        onclick: () => pick(i), onmousemove: () => { if (hi !== i) setHi(i); } }, it.o.textContent || "（空）");
+      rows.push(row);
+      frag.append(row);
     });
-    if (!items.length) listEl.append(el("div", { class: "combo-none" }, "没有匹配的选项"));
-    if (hit.length > LIMIT) listEl.append(el("div", { class: "combo-none" }, `还有 ${hit.length - LIMIT} 条没显示，继续输入缩小范围`));
+    if (!items.length) frag.append(el("div", { class: "combo-none" }, "没有匹配的选项"));
+    listEl.replaceChildren(frag);
     const s = items.findIndex((it) => it.o.selected);
     setHi(terms.length ? items.findIndex((it) => !it.o.disabled) : (s >= 0 ? s : 0), true);
   }
   function setHi(i, scroll) {
+    if (rows[hi]) rows[hi].classList.remove("hi");
     hi = i;
-    listEl.querySelectorAll(".combo-o").forEach((r) => r.classList.toggle("hi", Number(r.dataset.i) === i));
-    if (scroll) { const r = listEl.querySelector(`.combo-o[data-i="${i}"]`); if (r) r.scrollIntoView({ block: "nearest" }); }
+    const r = rows[i];
+    if (r) { r.classList.add("hi"); if (scroll) r.scrollIntoView({ block: "nearest" }); }
   }
   function move(d) {
     if (!items.length) return;

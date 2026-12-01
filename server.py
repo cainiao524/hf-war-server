@@ -744,8 +744,15 @@ class WarState:
             for line in lines:
                 LOG.info("Planet %s: %s", pid, line)
         used = {c["id"] for c in status.get("campaigns") or [] if isinstance(c, dict) and _is_int(c.get("id"))}
+        definitions = camp.region_definitions(info, status)
         for index, race, count in legacy:
             self._ensure_liberation(status, index, race, count, used)
+            # Cities need their own Status rows (enemy-held, available) or the client offers only the
+            # planet's normal operations; fill the missing ones, never touch rows already there.
+            added = camp.add_missing_regions(status, definitions, index, race)
+            if added:
+                notes[index].append(f"自动解放：补了 {added} 个城市分区状态（{ {2: '虫族', 3: '机器人', 4: '光能者'}.get(race, race)}占领、可进入）")
+                LOG.info("Planet %s: added %s city region status rows (owner %s).", index, added, race)
         if self._liberation_race_style() == "superEarth":
             touched = {t["planet"] for t in targets} | {i for i, _r, _c in legacy}
             for c in status.get("campaigns") or []:
