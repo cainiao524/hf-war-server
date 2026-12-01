@@ -1,0 +1,60 @@
+{
+  "comment": "示例：新建 274 号 UVP ALPHA 地形的星球（藏在原点、挂无法抵达），并把 264 新悟、265 逸泊从原点挪开。settingsHash 来自 HD2-Host-Operations catalog_data.c（游戏 build 25480438）；HellForge 下游戏是否接受新编号未经实测。 264/265 的建议坐标是附近 0.08 内没有其他星的空位（离最近的星 0.079 和 0.070），waypoints 连最近 2 颗。两颗星仍挂着官方的 1190「无法抵达」；要让它们能进，在列表里去掉 1190，或在 planets 里写 removeEffects:[1190]。",
+  "base": "official",
+  "customPlanets": [
+    {
+      "index": 274,
+      "mode": "new",
+      "label": "UVP ALPHA（自创）",
+      "settingsHash": 721718208,
+      "hidden": true,
+      "unreachable": false,
+      "sector": 0,
+      "maxHealth": 1000000,
+      "initialOwner": 1,
+      "owner": 4,
+      "health": 1000000,
+      "regenPerSecond": 4.1666665
+    },
+    {
+      "index": 264,
+      "mode": "override",
+      "label": "新悟 NEW INSIGHT（挪出原点）",
+      "position": {
+        "x": -0.33,
+        "y": 0.21
+      },
+      "waypoints": [
+        113,
+        65
+      ]
+    },
+    {
+      "index": 265,
+      "mode": "override",
+      "label": "逸泊 WAYWARD（挪出原点）",
+      "position": {
+        "x": 0.35,
+        "y": -0.19
+      },
+      "waypoints": [
+        53,
+        84
+      ]
+    }
+  ],
+  "planets": [
+    {
+      "index": 274,
+      "name": "UVP ALPHA（自创）",
+      "campaign": true,
+      "campaign_type": 0,
+      "campaign_race": 4,
+      "campaign_count": 20,
+      "effects": [
+        1409,
+        1412
+      ]
+    }
+  ]
+}

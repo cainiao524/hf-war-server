@@ -28,6 +28,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 import campaigns as camp
+import customplanets
 import orders
 
 LOG = logging.getLogger("hf-war.admin")
@@ -211,6 +212,12 @@ class Admin:
                 code, payload = self.import_config(body)
             elif route == ("POST", "/settings"):
                 code, payload = self.settings(body)
+            elif route == ("POST", "/custom-planet"):
+                code, payload = self.set_custom_planet(body)
+            elif route == ("POST", "/custom-planet/delete"):
+                code, payload = self.delete_custom_planet(body)
+            elif route == ("POST", "/positions"):
+                code, payload = self.set_positions(body)
             elif route == ("POST", "/orders"):
                 code, payload = self.set_orders(body)
             else:
@@ -237,6 +244,11 @@ class Admin:
 
     def _base_effects(self, base: str) -> tuple[dict[int, list[int]], dict[int, int], list]:
         info, status, _a, _n, _f = self.war._base_bodies(base)
+        # Custom planets count as base planets in the panel (new indices, overridden fields, 1190).
+        _notes, applied = customplanets.apply(info, status, self.war.config.get("customPlanets"))
+        for idx, extra in customplanets.effect_additions(self.war.config.get("customPlanets")).items():
+            if idx in applied:
+                status.setdefault("planetActiveEffects", []).extend({"index": idx, "galacticEffectId": e} for e in extra)
         effects: dict[int, list[int]] = defaultdict(list)
         for row in status.get("planetActiveEffects") or []:
             if isinstance(row, dict) and _is_int(row.get("index")) and _is_int(row.get("galacticEffectId")):
@@ -245,6 +257,10 @@ class Admin:
                     effects[i].append(e)
         owners = {p["index"]: p.get("owner") for p in status.get("planetStatus") or [] if isinstance(p, dict)}
         return effects, owners, info.get("planetInfos") or []
+
+    def _base_indices(self) -> set[int]:
+        info, _s, _a, _n, _f = self.war._base_bodies(self.war.base_name())
+        return {p.get("index") for p in info.get("planetInfos") or [] if isinstance(p, dict)}
 
     def state(self) -> dict:
         snap = self.war.build_snapshot()
@@ -294,15 +310,22 @@ class Admin:
         entries = {e.get("index"): e for e in self.war.config.get("planets") or [] if isinstance(e, dict)}
         configured = set(entries)
         war_time = st["time"]
+        custom_by_index = {e.get("index"): e for e in self.war.config.get("customPlanets") or []
+                           if isinstance(e, dict) and _is_int(e.get("index"))}
         planets = []
         for p in infos:
             i = p.get("index")
             names = self.planet_names.get(i, {})
             pos = p.get("position") or {}
+            cust = custom_by_index.get(i)
             planets.append({
                 "index": i,
-                "zh": names.get("zh", ""),
+                "zh": names.get("zh", "") or ((cust or {}).get("label") or ""),
                 "en": names.get("en", f"#{i}"),
+                "settingsHash": p.get("settingsHash"),
+                "sectorId": p.get("sector"),
+                "custom": cust,
+                "atOrigin": i != 0 and pos.get("x") == 0 and pos.get("y") == 0,
                 "sector": names.get("sector", ""),
                 "biome": names.get("biome", ""),
                 "x": pos.get("x"), "y": pos.get("y"),
@@ -343,6 +366,12 @@ class Admin:
             "owners": OWNERS,
             "effects": load_catalog(self.war.data_dir, self.war.definitions),
             "planets": planets,
+            "customPlanets": copy.deepcopy(self.war.config.get("customPlanets") or []),
+            "customNotes": {str(k): v for k, v in self.war.campaign_notes.items()
+                            if k in custom_by_index or k == -1},
+            "baseIndices": sorted(i for i in self._base_indices() if _is_int(i)),
+            "terrainPresets": customplanets.TERRAIN_PRESETS,
+            "terrainPresetSource": customplanets.PRESET_SOURCE,
         }
 
     def preview(self) -> dict:
@@ -430,7 +459,8 @@ class Admin:
         entry_old = next((e for e in self.war.config.get("planets") or [] if isinstance(e, dict) and e.get("index") == index), {})
         entry: dict = {"index": index}
         names = self.planet_names.get(index, {})
-        entry["name"] = entry_old.get("name") or names.get("en") or str(index)
+        cust = next((e for e in self.war.config.get("customPlanets") or [] if isinstance(e, dict) and e.get("index") == index), {})
+        entry["name"] = entry_old.get("name") or names.get("en") or cust.get("label") or str(index)
         if owner is not None and owner != base_owner.get(index):
             entry["owner"] = owner
         # desired is the full list the panel shows (order and duplicates kept).
@@ -522,6 +552,86 @@ class Admin:
                 warnings.append("这颗星没有原生分区定义" + ("，城市分区战会自动改成标准解放" if target["campaign_type"] == 3 else "，分区开关不起作用"))
         return 200, keys, warnings
 
+    # ---------- custom planets ----------
+
+    def _custom_list(self) -> list[dict]:
+        return [e for e in copy.deepcopy(self.war.config.get("customPlanets") or []) if isinstance(e, dict)]
+
+    def set_custom_planet(self, body: dict) -> tuple[int, dict]:
+        """Add or replace one customPlanets entry (by index). Body: the entry, plus optional "oldIndex"."""
+        if not isinstance(body, dict):
+            return 400, {"error": "body must be an object"}
+        raw = {k: v for k, v in body.items() if k != "oldIndex"}
+        old = body.get("oldIndex")
+        try:
+            entry = customplanets.normalize(raw, self._base_indices())
+        except ValueError as error:
+            return 400, {"error": str(error)}
+        lst = self._custom_list()
+        if any(e.get("index") == entry["index"] for e in lst) and old != entry["index"]:
+            return 400, {"error": f"#{entry['index']} 已经有一条自创星球设置；请直接编辑那一条"}
+        lst = [e for e in lst if e.get("index") not in (entry["index"], old)]
+        lst.append(entry)
+        lst.sort(key=lambda e: e.get("index", 0))
+        cfg = copy.deepcopy(self.war.config)
+        cfg["customPlanets"] = lst
+        if _is_int(old) and old != entry["index"]:
+            # The planet's campaign / effect settings follow it to the new index.
+            for e in cfg.get("planets") or []:
+                if isinstance(e, dict) and e.get("index") == old:
+                    e["index"] = entry["index"]
+        result = self._write_config(cfg, f"custom planet {entry['index']}")
+        result["entry"] = entry
+        result["warnings"] = self.war.campaign_notes.get(entry["index"], [])
+        return 200, result
+
+    def delete_custom_planet(self, body: dict) -> tuple[int, dict]:
+        index = body.get("index")
+        if not _is_int(index):
+            return 400, {"error": "index must be an integer"}
+        lst = self._custom_list()
+        entry = next((e for e in lst if e.get("index") == index), None)
+        if entry is None:
+            return 200, {"ok": True, "unchanged": True, "sequence": self.war.sequence}
+        cfg = copy.deepcopy(self.war.config)
+        cfg["customPlanets"] = [e for e in lst if e.get("index") != index]
+        if entry.get("mode", "new") == "new" and body.get("keepSettings") is not True:
+            cfg["planets"] = [e for e in cfg.get("planets") or [] if not (isinstance(e, dict) and e.get("index") == index)]
+        return 200, self._write_config(cfg, f"delete custom planet {index}")
+
+    def set_positions(self, body: dict) -> tuple[int, dict]:
+        """Map drag: {"positions": [{"index", "x", "y"}...]}. Existing custom entries get the new
+        position (hidden turned off); other base planets get an "override" entry with the position."""
+        items = body.get("positions")
+        if not isinstance(items, list) or not items:
+            return 400, {"error": "positions must be a non-empty list"}
+        base = self._base_indices()
+        lst = self._custom_list()
+        by_index = {e.get("index"): e for e in lst}
+        for item in items:
+            if not isinstance(item, dict) or not _is_int(item.get("index")):
+                return 400, {"error": "every position needs an integer index"}
+            idx, x, y = item["index"], item.get("x"), item.get("y")
+            if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (x, y)) or abs(x) > 1 or abs(y) > 1:
+                return 400, {"error": f"#{idx}：坐标必须是 -1..1 的数字"}
+            entry = by_index.get(idx)
+            if entry is None:
+                if idx not in base:
+                    return 400, {"error": f"#{idx} 不在战局里"}
+                entry = {"index": idx, "mode": "override"}
+                lst.append(entry)
+                by_index[idx] = entry
+            entry["position"] = {"x": round(x, 4), "y": round(y, 4)}
+            entry.pop("hidden", None)
+        try:
+            lst = customplanets.normalize_list(lst, base)
+        except ValueError as error:
+            return 400, {"error": str(error)}
+        lst.sort(key=lambda e: e.get("index", 0))
+        cfg = copy.deepcopy(self.war.config)
+        cfg["customPlanets"] = lst
+        return 200, self._write_config(cfg, f"positions {len(items)}")
+
     def restart_defense(self, body: dict) -> tuple[int, dict]:
         index = body.get("index")
         if not _is_int(index):
@@ -558,6 +668,11 @@ class Admin:
                     camp.normalize_entry(e, base_owner=owners.get(e["index"]))
                 except ValueError as error:
                     return 400, {"error": f"星球 #{e['index']}：{error}"}
+        if "customPlanets" in body:
+            try:
+                body["customPlanets"] = customplanets.normalize_list(body["customPlanets"], self._base_indices())
+            except ValueError as error:
+                return 400, {"error": "customPlanets：" + str(error)}
         if body.get("liberationRace", "enemy") not in ("enemy", "superEarth"):
             return 400, {"error": "liberationRace must be enemy or superEarth"}
         custom = body.get("customEffects", [])

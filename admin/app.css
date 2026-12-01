@@ -179,3 +179,16 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb
 .cregion-table th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--glass-hi)}
 .cregion-table .hash{font-variant-numeric:tabular-nums;color:var(--faint)}
 .cregion-caption{font-size:12px;color:var(--muted);margin:0 0 6px}
+/* custom planets / map positions */
+.mapbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:4px 2px 8px;font-size:12px}
+.mapbar .hint{flex:1 1 160px}
+.mwarn{color:var(--risk);font-size:12px}
+.map svg{touch-action:none}
+.map circle.bound{fill:none;stroke:var(--glass-border);stroke-width:.004;stroke-dasharray:.02 .02;pointer-events:none}
+.map line.leader{stroke:var(--muted);stroke-width:.003;stroke-dasharray:.01 .008;pointer-events:none}
+.map circle.origin{fill-opacity:.25;stroke:var(--text);stroke-width:.005;stroke-dasharray:.008 .006}
+.map circle.moved{stroke:var(--risk);stroke-width:.012}
+.map circle.custom{stroke:var(--accent);stroke-width:.006;stroke-dasharray:.006 .004}
+.legend .origin{color:var(--muted)}.legend .moved{color:var(--risk)}
+.posbox{margin:14px 0 6px;padding:12px 14px;border:1px solid var(--glass-border);border-radius:var(--radius-s);background:var(--glass-hi)}
+.posbox #pPosWarn{color:var(--risk)}

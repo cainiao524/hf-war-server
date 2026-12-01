@@ -40,7 +40,7 @@
   </header>
   <main>
     <section class="left glass">
-      <div class="tabs"><button data-tab="list" class="on">列表</button><button data-tab="map">星图</button><button data-tab="orders">指令</button></div>
+      <div class="tabs"><button data-tab="list" class="on">列表</button><button data-tab="map">星图</button><button data-tab="orders">指令</button><button data-tab="custom">自创星球</button></div>
       <div id="planetFilters" class="filters">
         <input id="q" placeholder="搜索 编号 / 中文名 / 英文名 / 星区">
         <select id="fOwner"><option value="">全部阵营</option><option value="1">超级地球</option><option value="2">虫族</option><option value="3">机器人</option><option value="4">光能者</option></select>
@@ -60,9 +60,26 @@
         </div>
         <div id="orderList" class="list"></div>
       </div>
+      <div id="customPane" class="orders-pane hidden">
+        <p class="hint">新建服务端自创星球（新编号 + 地形模板），或覆盖现有星球的地形 / 坐标。战役、任务组、变种在「列表」里选中这颗星后编辑。</p>
+        <div class="order-toolbar">
+          <button id="btnNewCustom" class="primary small">新建星球</button>
+          <button id="btnNewOverride" class="small">覆盖现有星球</button>
+        </div>
+        <div id="customList" class="list"></div>
+      </div>
       <div id="list" class="list"></div>
-      <div id="map" class="map hidden"><svg id="svg" viewBox="-1.1 -1.1 2.2 2.2" preserveAspectRatio="xMidYMid meet"></svg>
-        <div class="legend"><span class="o1">超级地球</span><span class="o2">虫族</span><span class="o3">机器人</span><span class="o4">光能者</span><span class="mod">已修改</span></div></div>
+      <div id="map" class="map hidden">
+        <div class="mapbar">
+          <label title="打开后可以用鼠标拖动星球改坐标；保存前只是草稿"><input id="mDrag" type="checkbox"> 拖动改坐标</label>
+          <label title="拖动时坐标对齐到 0.01"><input id="mSnap" type="checkbox" checked> 吸附 0.01</label>
+          <span id="mPending" class="hint"></span>
+          <button id="btnSavePos" class="primary small" disabled>保存位置</button>
+          <button id="btnRevertPos" class="ghost small" disabled>撤销未保存</button>
+          <span id="mWarn" class="mwarn"></span>
+        </div>
+        <svg id="svg" viewBox="-1.1 -1.1 2.2 2.2" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="legend"><span class="o1">超级地球</span><span class="o2">虫族</span><span class="o3">机器人</span><span class="o4">光能者</span><span class="mod">已修改</span><span class="origin">◌ 实际在原点 (0,0)</span><span class="moved">◆ 未保存的新位置</span></div></div>
     </section>
     <section class="right glass">
       <div id="empty" class="emptyhint">在左边选一颗星球。</div>
@@ -106,12 +123,75 @@
         </div>
         <label class="block hidden" id="oNewsBox">新闻正文 <textarea id="oNewsMsg" rows="4"></textarea></label>
       </div>
+      <div id="customEmpty" class="emptyhint hidden">在左边选一条自创星球设置，或点「新建星球」/「覆盖现有星球」。</div>
+      <div id="customEditor" class="hidden">
+        <div class="phead">
+          <div><div id="xName" class="pname">新建星球</div><div id="xMeta" class="pmeta"></div></div>
+          <div class="pbtns">
+            <button id="btnSaveCustom" class="primary">保存</button>
+            <button id="btnUndoCustom" class="ghost">撤销未保存</button>
+            <button id="btnEditCampaign" class="ghost" title="跳到列表里这颗星：战役、任务组、变种和效果">编辑战役与变种</button>
+            <button id="btnDeleteCustom" class="danger">删除</button>
+          </div>
+        </div>
+        <p class="helpbox" id="xHelp"></p>
+        <div class="cgrid">
+          <label>方式 <select id="xMode"><option value="new">新建（新编号）</option><option value="override">覆盖现有星球</option></select></label>
+          <label>星球编号 <input id="xIndex" type="number" min="0" max="100000" step="1"></label>
+          <label class="wide">面板显示名（游戏里的名字由地形模板决定） <input id="xLabel" maxlength="120"></label>
+        </div>
+        <h3>地形模板</h3>
+        <div class="cgrid">
+          <label class="wide">预设（隐藏行） <select id="xPreset"></select></label>
+          <label>settingsHash <input id="xHash" inputmode="numeric" placeholder="覆盖模式留空=不改"></label>
+          <label>复制城市分区自 <input id="xRegions" type="number" min="0" step="1" placeholder="星球编号，可空"></label>
+          <label title="WarInfo 字段，含义未核实；官方行多为 0 或 1441504339">planetNameId32（未核实） <input id="xNameId" inputmode="numeric" placeholder="空=默认"></label>
+          <label title="WarInfo 字段，含义未核实；官方行都是 0">planetBiomeId32（未核实） <input id="xBiomeId" inputmode="numeric" placeholder="空=默认"></label>
+        </div>
+        <p class="hint" id="xPresetSrc"></p>
+        <h3>位置</h3>
+        <div class="cgrid">
+          <label>x（-1..1） <input id="xX" type="number" min="-1" max="1" step="0.01"></label>
+          <label>y（-1..1） <input id="xY" type="number" min="-1" max="1" step="0.01"></label>
+          <label>sector <input id="xSector" type="number" min="0" step="1" placeholder="空=默认/不改"></label>
+          <label class="wide">waypoints（逗号分隔） <input id="xWay" placeholder="例：113, 65"></label>
+        </div>
+        <div class="ctoggles">
+          <label title="坐标强制为 (0,0)，藏在超级地球后面（同 264/265 的官方做法）"><input id="xHidden" type="checkbox"> 藏到原点（入口星常用）</label>
+          <label title="附加 1190「无法抵达」，和官方 264/265 一样；可在列表里像普通效果一样去掉"><input id="xUnreach" type="checkbox"> 挂 1190 无法抵达</label>
+          <label><input id="xDisabled" type="checkbox"> disabled</label>
+          <button id="btnAutoWay" type="button" class="small ghost">按坐标连最近 2 颗</button>
+        </div>
+        <h3>归属与血量</h3>
+        <div class="cgrid">
+          <label>初始归属 <select id="xInitOwner"><option value="">默认/不改</option><option value="1">超级地球</option><option value="2">虫族</option><option value="3">机器人</option><option value="4">光能者</option></select></label>
+          <label>当前归属 <select id="xOwner"><option value="">默认/不改</option><option value="1">超级地球</option><option value="2">虫族</option><option value="3">机器人</option><option value="4">光能者</option></select></label>
+          <label>maxHealth <input id="xMaxHp" type="number" min="1" step="1" placeholder="空=默认/不改"></label>
+          <label>health <input id="xHp" type="number" min="0" step="1" placeholder="空=默认/不改"></label>
+          <label>regenPerSecond <input id="xRegen" type="number" min="0" step="any" placeholder="空=默认/不改"></label>
+        </div>
+        <ul id="xMsgs" class="cmsgs"></ul>
+      </div>
       <div id="editor" class="hidden">
         <div class="phead">
           <div><div id="pName" class="pname"></div><div id="pMeta" class="pmeta"></div></div>
           <div class="pbtns"><button id="btnSave" class="primary">保存</button><button id="btnUndo" class="ghost">撤销未保存</button><button id="btnReset" class="danger">重置为底图</button></div>
         </div>
         <div class="row"><label>归属 <select id="pOwner"></select></label><span id="pOwnerHint" class="hint"></span></div>
+        <div id="pPos" class="posbox">
+          <div class="camphead"><h3>坐标</h3><span id="pPosState" class="hint"></span></div>
+          <div class="cgrid">
+            <label>x（-1..1） <input id="pX" type="number" min="-1" max="1" step="0.01"></label>
+            <label>y（-1..1） <input id="pY" type="number" min="-1" max="1" step="0.01"></label>
+          </div>
+          <div class="ctoggles">
+            <button id="btnPosApply" type="button" class="small">设为新位置（草稿）</button>
+            <button id="btnPosOrigin" type="button" class="small ghost">藏到原点</button>
+            <button id="btnPosSave" type="button" class="small primary">保存位置</button>
+            <button id="btnPosRevert" type="button" class="small ghost">撤销未保存</button>
+          </div>
+          <p id="pPosWarn" class="hint"></p>
+        </div>
         <div id="pCamp" class="campbox">
           <div class="camphead">
             <h3>战役</h3>

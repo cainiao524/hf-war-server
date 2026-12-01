@@ -33,7 +33,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-import campaigns as camp  # beside server.py
+import campaigns as camp
+import customplanets  # beside server.py
 import orders  # beside server.py
 
 SCHEMA = 1
@@ -293,6 +294,7 @@ class WarState:
         self.campaign_ids: dict[int, int] = {}
         self.defense_states: dict[int, dict] = {}
         self.campaign_notes: dict[int, list[str]] = {}
+        self.custom_indices: set[int] = set()
         self._load_state()
         self.reload_config(force=True)
         self._reload_official(force=True)
@@ -523,6 +525,12 @@ class WarState:
         info["warId"] = WAR_ID
 
         self._prune_expired(status, war_time)
+        # Custom planets first: new indices / overrides land in planetInfos and planetStatus together,
+        # so campaigns, effects and owner settings below treat them like any base planet.
+        custom_notes, self.custom_indices = customplanets.apply(info, status, self.config.get("customPlanets"))
+        for key, lines in custom_notes.items():
+            for line in lines:
+                LOG.info("Custom planet %s: %s", key, line)
         effects_by_planet: dict[int, list[int]] = defaultdict(list)
         seen_base: dict[int, set[int]] = defaultdict(set)
         undefined_ids: set[int] = set()
@@ -538,6 +546,13 @@ class WarState:
             effects_by_planet[index].append(eid)
             if eid not in self.definitions:
                 undefined_ids.add(eid)
+        for index, extra in customplanets.effect_additions(self.config.get("customPlanets")).items():
+            if index not in self.custom_indices:
+                continue
+            for eid in extra:
+                if eid not in seen_base[index]:
+                    seen_base[index].add(eid)
+                    effects_by_planet[index].append(eid)
         if undefined_ids:
             LOG.warning("Base effects have no definition (kept, warning only): %s",
                         ", ".join(str(i) for i in sorted(undefined_ids)))
@@ -558,6 +573,8 @@ class WarState:
         targets: list[dict] = []
         legacy: list[tuple[int, int, int]] = []  # (planet, enemy owner, count)
         notes: dict[int, list[str]] = defaultdict(list)
+        for key, lines in custom_notes.items():
+            notes[key].extend(lines)
         for entry in self.config.get("planets") or []:
             if not isinstance(entry, dict) or not _is_int(entry.get("index")):
                 LOG.warning("Skipping a config planet without an integer index.")

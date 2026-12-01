@@ -15,6 +15,7 @@
 | 效果定义 | 25 条官方 + 151 条转换包（缺描述哈希，132 条因缺 values 被跳过） | **官方 `/api/WarSeason/GalacticWarEffects` 原样 315 条**，0 条缺 values |
 | 底图 | 只有 2026-10-14 冻结战况 | `config.json` 的 `"base"`：`"official"`（默认，官方当前战况）或 `"frozen"` |
 | 刷新 | 无 | `tools/refresh_official.py`（只读 GET，原子写入，服务器自动热加载） |
+| 自创星球 | 不能加星、不能改地形和坐标 | `customPlanets`：新编号 + 地形模板（UVP、寂域源头、教程火星等隐藏行）、覆盖现有星的地形和坐标；星图支持拖动改坐标（第 7A 节；HF 下游戏是否接受**未经实测**） |
 | 星球效果校验 | 未定义的 ID 只警告 | 任意整数 ID、重复、超过 32 条都可以写入快照；未登记、不出任务、缺配对、超过 32 条都只警告，不拦保存。`validate.py` 同样把这些当警告 |
 | 配置 | `effects` | 另有 `removeEffects`、`clearEffects`、`customEffects`、`officialAssignments`、`officialNews`、`configFirst`、`autoPairEffects`、`gweScope`、`assignments`、`news` |
 | 网页 | 无 | **`/admin` 网页自定义星球**（第 6 节）：搜索 273 颗星、改归属、增删效果、星图、预览快照、导入导出配置 |
@@ -49,13 +50,14 @@
 ```
 server.py                  服务（Python 3.10+ 标准库，无需 pip）
 campaigns.py               每星战役（照 CPV war-proxy 的 normalize_targets / apply_defense / patch_planet_regions 移植）
+customplanets.py           自创星球 / 覆盖地形与坐标（config customPlanets，第 7A 节）
 tests/                     测试：python3 -m unittest discover -s tests -v（和 CPV 原函数逐项对比）
 admin.py + admin/          网页后台（/admin，单页 HTML/JS/CSS，只用标准库）
 data/planet-names.json     273 颗星中英文名（英文 / 星区 / 地貌来自 HellForge，中文是社区译名，未经游戏本地化核实）
 docs/panel*.png            后台截图（深色、浅色、星图、手机、战役编辑）
 validate.py                快照校验（含「所有星球效果 ID 都有定义」、--expect-gwe 315）
 config.json                默认配置：官方底图 + 虫窝世界 / 腐蚀 / 毒瘴 / 寂域示例
-config.examples/           calypso-open、calypso-lockdown、hive-world、caustic-noxious、void、frozen-base、custom-effect
+config.examples/           calypso-open、calypso-lockdown、hive-world、caustic-noxious、void、frozen-base、custom-effect、custom-uvp（自创星球 + 264/265 挪出原点）
 tools/refresh_official.py  拉官方 Status/WarInfo/GWE/主令/新闻（只读）写到 data/official/
 tools/effects.py           查效果 ID：python3 tools/effects.py 腐蚀 / 1430 / --type 40 / --planets
 data/official/             官方底图（随包附带 2026-12-01 10:01 UTC+8 的一份）+ 315 条定义
@@ -174,7 +176,8 @@ python validate.py --url https://war.dxgx.de/v1/snapshot --expect-gwe 315
 # 本机：scp hf-war-server-full.zip ubuntu@140.245.88.249:/tmp/
 cd /tmp && rm -rf hfw-new && mkdir hfw-new && cd hfw-new && python3 -m zipfile -e /tmp/hf-war-server-full.zip . && cd hf-war-server
 sudo tar -C /opt -czf /opt/hf-war-server-before-upgrade-$(date -u +%Y%m%dT%H%M%SZ).tgz --exclude=hf-war-server/venv hf-war-server
-sudo install -o hfwar -g hfwar -m 644 server.py admin.py campaigns.py orders.py validate.py README_zh.md /opt/hf-war-server/
+sudo install -o hfwar -g hfwar -m 644 server.py admin.py campaigns.py customplanets.py orders.py validate.py README_zh.md /opt/hf-war-server/
+sudo install -d -o hfwar -g hfwar /opt/hf-war-server/config.examples && sudo install -o hfwar -g hfwar -m 644 config.examples/*.json /opt/hf-war-server/config.examples/
 sudo install -d -o hfwar -g hfwar /opt/hf-war-server/admin /opt/hf-war-server/docs /opt/hf-war-server/tests /opt/hf-war-server/tests/fixtures
 sudo install -o hfwar -g hfwar -m 644 admin/index.html admin/app.js admin/app.css /opt/hf-war-server/admin/
 sudo install -o hfwar -g hfwar -m 644 docs/*.png /opt/hf-war-server/docs/
@@ -365,6 +368,61 @@ CPV（`war-proxy/addon.py`）能稳定出任务，是因为它除了加效果，
 名称对照表在 `data/planet-region-names.json`（用 `settingsHash` 对照社区/接口城市名；有一条官方 hash 暂时没有名字）。
 
 ---
+
+## 7A. 自创星球、换地形、改坐标（config `customPlanets`）
+
+一颗星在战局里是同编号的两行：`warInfo.planetInfos`（地形模板 settingsHash、坐标、连线、星区、最大血量…）和 `status.planetStatus`（归属、血量、回血、坐标）。`customPlanets` 的每一条会**同时**写这两行（同一编号、同一坐标），然后才处理战役和效果。所以 `planets` 里原有的战役、城市分区、防守、效果和变种设置，对自创星球一样有效。
+
+```jsonc
+"customPlanets": [
+  // 新建：底图里没有的编号，地形用客户端已有的模板（隐藏行也可以）
+  {"index": 274, "mode": "new", "label": "UVP ALPHA（自创）", "settingsHash": 721718208,
+   "hidden": true,            // 坐标强制为 (0,0)，藏在超级地球后面（同官方 264/265 的做法）
+   "unreachable": false,      // true = 附加 1190「无法抵达」（可以像底图效果一样去掉）
+   "sector": 0, "maxHealth": 1000000, "initialOwner": 1, "owner": 4, "health": 1000000,
+   "regenPerSecond": 4.1666665, "copyRegionsFrom": 0},   // 可选：复制某颗星的城市分区定义
+  // 覆盖：只改填了的字段
+  {"index": 264, "mode": "override", "position": {"x": -0.33, "y": 0.21}, "waypoints": [113, 65]},
+  {"index": 100, "mode": "override", "settingsHash": 721718208}
+]
+```
+
+完整示例在 `config.examples/custom-uvp.json`（新建 274，并把 264/265 挪出原点）。
+
+规则：
+- `mode: new` 的编号**不能**和底图重复，否则跳过并给出提示。要改已有的星，用 `mode: override`。
+- `mode: new` 必须填非 0 的 `settingsHash`。
+- 坐标在 -1..1 之间。override 不填 position 时，两行的坐标都保持底图原值（官方 #64 两行坐标本来就不同）。
+- waypoints 指向不存在的星会被去掉，并给出提示。
+- `planetNameId32`、`planetBiomeId32` 可以填，但**含义未核实**（官方行多为 0 或 1441504339）。
+- 写错的条目会被跳过并记录，不会让快照失败。`validate.py` 会检查两行是否一致：编号重复、只在一边出现、坐标不同、waypoints 失效、字段不是整数。
+
+地形预设（面板下拉框）：取自 HD2-Host-Operations `src/catalog_data.c`（游戏 build 25480438）里没有战局编号的行：
+
+| settingsHash | 名字 | setup |
+|---:|---|---|
+| 721718208 | UVP ALPHA | forest_deciduous_crimson |
+| 3860924039 | UVP BETA | forest_primordial_dead |
+| 3756972388 | UVP GAMMA | desert_oasis_bleak |
+| 2621050767 | UVP DELTA | forest_swamp_haunted |
+| 3843221315 | VOID SOURCE PLANET | forest_rift_active |
+| 3465898597 | rift 模板（无名） | forest_rift_active |
+| 1893896155 | 教程地形（星图显示为火星） | tutorial |
+| 982935642 | 教程地形 2 | tutorial_02 |
+| 1321031843 | ANOMALOUS SYSTEM | arctic_glacier_base |
+
+**未验证**：
+- HellForge 下游戏会不会接受新编号、显示出来、能不能开局、换 settingsHash 后地形和名字会不会变。目前只有第三方用官方后端加代理成功过（hd2-datamined PROXY-CAPABILITY-TEST-20261111：index 300 的 BICEP；100 号换 UVP ALPHA 地形），HF 路径没有测过。
+- 新版游戏的行是否和 25480438 一致。
+
+**面板用法：**
+- 「自创星球」页：新建，或覆盖现有星球。可以选地形预设、填坐标、点「按坐标连最近 2 颗」、勾「藏到原点」或「挂 1190」、设归属和血量、复制城市分区。保存后点「编辑战役与变种」跳到列表里这颗星，用原来的编辑器配战役（标准解放、城市分区、防守）、效果和变种。
+- 任务组和具体任务由 host-ops F11 在入口星上选。host-ops 要求入口星必须在战况里，自创星球满足这个条件。
+- 「星图」页：勾「拖动改坐标」后可以直接拖星；默认吸附到 0.01，坐标限制在 -1..1。
+  - 拖动结果先是草稿：工具栏显示未保存的颗数和重叠警告（距离 < 0.02），有「保存位置」和「撤销未保存」。
+  - 列表里选中一颗星后，编辑页有「坐标」框，可以填数字、「藏到原点」、保存或撤销。
+  - 坐标在原点的星（例如 264/265）会画在超级地球旁边的小圈上，用虚线连到原点，并标注「实际在原点」。
+  - 保存坐标时：给现有星写一条 override 条目；自创星直接更新它的坐标（同时取消「藏到原点」）。
 
 ## 8. HellForge 源码核查结论（SkyeShade/HellForge main @4526d16）
 

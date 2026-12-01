@@ -104,6 +104,7 @@ def extra_checks(snapshot: dict) -> list[str]:
     snapshot.setdefault("_check", {})["undefined_planet_effect_ids"] = sorted(missing)
     snapshot["_check"]["distinct_planet_effect_ids"] = len({r.get("galacticEffectId") for r in status.get("planetActiveEffects") or [] if isinstance(r, dict)})
     notes.extend(campaign_checks(snapshot))
+    notes.extend(planet_checks(snapshot))
     notes.extend(assignment_checks(snapshot))
     for item in snapshot.get("news") or []:
         if not isinstance(item, dict) or not _is_int(item.get("id")) or not _is_int(item.get("published")):
@@ -115,6 +116,46 @@ def extra_checks(snapshot: dict) -> list[str]:
         notes.append(
             f"warning: planetInfos ({len(planets)}) and planetStatus ({len(status_planets)}) sets differ"
         )
+    return notes
+
+
+def planet_checks(snapshot: dict) -> list[str]:
+    """planetInfos / planetStatus consistency (custom planets write both; nothing else should differ)."""
+    notes: list[str] = []
+    info = snapshot.get("warInfo") or {}
+    status = snapshot.get("status") or {}
+    infos = [p for p in info.get("planetInfos") or [] if isinstance(p, dict)]
+    rows = [p for p in status.get("planetStatus") or [] if isinstance(p, dict)]
+    for name, items in (("planetInfos", infos), ("planetStatus", rows)):
+        dup = [i for i, n in Counter(p.get("index") for p in items).items() if n > 1]
+        if dup:
+            notes.append(f"error: duplicate {name} index " + ", ".join(map(str, sorted(dup))))
+    by_row = {p.get("index"): p for p in rows}
+    known = {p.get("index") for p in infos}
+    for p in infos:
+        idx = p.get("index")
+        if not _is_int(idx):
+            notes.append("error: a planetInfos row has no integer index")
+            continue
+        for key in ("settingsHash", "sector", "maxHealth", "initialOwner", "planetNameId32", "planetBiomeId32"):
+            if key in p and not _is_int(p[key]):
+                notes.append(f"error: planet {idx} {key} is not an integer ({p[key]!r})")
+        if "settingsHash" not in p:
+            notes.append(f"error: planet {idx} has no settingsHash")
+        row = by_row.get(idx)
+        if row is None:
+            notes.append(f"error: planet {idx} is in planetInfos but not in planetStatus")
+            continue
+        if (p.get("position") or {}) != (row.get("position") or {}):
+            notes.append(f"warning: planet {idx} position differs: planetInfos {p.get('position')} vs planetStatus {row.get('position')}")
+        bad = [w for w in p.get("waypoints") or [] if w not in known]
+        if bad:
+            notes.append(f"warning: planet {idx} waypoints to unknown planets {bad}")
+        if not _is_int(row.get("owner")) or not _is_int(row.get("health")):
+            notes.append(f"error: planetStatus {idx} lacks integer owner/health")
+    extra = sorted(i for i in by_row if i not in known and _is_int(i))
+    if extra:
+        notes.append("error: planetStatus has planets missing from planetInfos: " + ", ".join(map(str, extra)))
     return notes
 
 

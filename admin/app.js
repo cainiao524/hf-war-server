@@ -11,6 +11,10 @@ const CBADGE = { 0: "⚔ 解放", 3: "🏙 城市", 4: "🛡 防守" };
 let tab = "list";
 let oSel = null;       // selected assignment id32, or "new"
 let oDraft = null;     // unsaved order being edited
+const moves = new Map(); // planet index -> {x, y}: unsaved map positions
+let xSel = null;         // selected customPlanets index, or "new"
+let xDraft = null;       // unsaved custom planet entry
+let xOrig = null;        // JSON of the entry as loaded (dirty check)
 
 
 function el(tag, attrs, ...kids) {
@@ -66,7 +70,12 @@ async function load(keepSel) {
     oDraft = found ? orderFrom(found) : null;
     if (!oDraft) oSel = null;
   }
-  renderList(); renderMap(); renderEditor(); renderOrders();
+  if (keepSel && xSel !== null && xSel !== "new" && !(xDraft && xDirty())) {
+    const found = (S.customPlanets || []).find((e) => e.index === xSel);
+    xDraft = found ? JSON.parse(JSON.stringify(found)) : null; xOrig = found ? JSON.stringify(found) : null;
+    if (!xDraft) xSel = null;
+  } else if (!keepSel) { xSel = null; xDraft = null; xOrig = null; }
+  renderList(); renderMap(); renderEditor(); renderOrders(); renderCustom();
 }
 function fmtTime(iso) { try { return new Date(iso).toLocaleString("zh-CN", { hour12: false }) + "（本机时区）"; } catch (_) { return iso; } }
 function planet(i) { return S.planets.find((p) => p.index === i); }
@@ -82,6 +91,8 @@ function filtered() {
     if ($("fEff").checked && !p.effects.length) return false;
     if ($("fCamp").checked && !p.campaign) return false;
     if (!q) return true;
+    if (q === "原点" || q === "origin") return p.atOrigin;
+    if (q === "自创" || q === "custom") return !!p.custom;
     return String(p.index) === q || p.zh.toLowerCase().includes(q) || p.en.toLowerCase().includes(q) || p.sector.toLowerCase().includes(q);
   });
 }
@@ -91,7 +102,10 @@ function renderList() {
     box.append(el("div", { class: "prow" + (p.index === sel ? " sel" : "") + (modified(p) ? " mod" : ""), onclick: () => pick(p.index) },
       el("span", { class: "idx" }, "#" + p.index),
       el("span", { class: "pn" }, p.zh || p.en, el("small", {}, p.zh ? p.en : ""),
-        p.campaign ? el("span", { class: "cbadge t" + p.campaignType, title: campTitle(p) }, CBADGE[p.campaignType] || "⚔ 战役") : null),
+        p.campaign ? el("span", { class: "cbadge t" + p.campaignType, title: campTitle(p) }, CBADGE[p.campaignType] || "⚔ 战役") : null,
+        p.custom ? el("span", { class: "kbadge", title: "config customPlanets" }, p.custom.mode === "override" ? "覆盖" : "自创") : null,
+        p.atOrigin ? el("span", { class: "kbadge inferred", title: "坐标 (0,0)，星图上和超级地球重叠" }, "原点") : null,
+        moves.has(p.index) ? el("span", { class: "kbadge inferred" }, "坐标未保存") : null),
       el("span", { class: "own o" + p.owner }, OWN[p.owner] || p.owner),
       el("span", { class: "ec" }, p.effects.length ? p.effects.length + " 效果" : "")));
   }
@@ -99,36 +113,145 @@ function renderList() {
 for (const id of ["q", "fOwner", "fMod", "fEff", "fCamp"]) $(id).addEventListener("input", () => { renderList(); renderMap(); });
 
 // ---------- map ----------
+const NS = "http://www.w3.org/2000/svg";
+const OVERLAP = 0.02;          // closer than this to another planet = overlap warning
+const ORIGIN_FAN = 0.07;       // origin-stacked planets are drawn on a small ring around (0,0)
+function posOf(p) { const m = moves.get(p.index); return m ? m : { x: p.x, y: p.y }; }
+function clampPos(v) { return Math.max(-1, Math.min(1, v)); }
+function snapPos(v) { return $("mSnap").checked ? Math.round(v * 100) / 100 : Math.round(v * 10000) / 10000; }
+function overlapsOf(index, pos) {
+  const out = [];
+  for (const q of S.planets) {
+    if (q.index === index || q.x === null || q.x === undefined) continue;
+    const o = posOf(q);
+    if (Math.hypot(o.x - pos.x, o.y - pos.y) < OVERLAP) out.push(q);
+  }
+  return out;
+}
+function svgPoint(evt) {
+  const svg = $("svg"), pt = svg.createSVGPoint();
+  pt.x = evt.clientX; pt.y = evt.clientY;
+  const r = pt.matrixTransform(svg.getScreenCTM().inverse());
+  return { x: clampPos(r.x), y: clampPos(-r.y) };
+}
+let dragging = null; // {index, moved}
 function renderMap() {
   const svg = $("svg"); svg.replaceChildren();
-  const NS = "http://www.w3.org/2000/svg";
   const show = new Set(filtered().map((p) => p.index));
+  const stacked = S.planets.filter((p) => p.index !== 0 && !moves.has(p.index) && p.x === 0 && p.y === 0);
+  const fan = new Map(stacked.map((p, i) => [p.index, (2 * Math.PI * i) / Math.max(stacked.length, 1) - Math.PI / 2]));
+  const ring = document.createElementNS(NS, "circle");
+  ring.setAttribute("cx", 0); ring.setAttribute("cy", 0); ring.setAttribute("r", 1); ring.setAttribute("class", "bound");
+  svg.append(ring);
   for (const p of S.planets) {
     if (p.x === null || p.x === undefined) continue;
+    const pos = posOf(p);
+    let cx = pos.x, cy = -pos.y;
+    const atOrigin = fan.has(p.index);
+    if (atOrigin) {
+      const a = fan.get(p.index); cx = Math.cos(a) * ORIGIN_FAN; cy = Math.sin(a) * ORIGIN_FAN;
+      const ln = document.createElementNS(NS, "line");
+      ln.setAttribute("x1", 0); ln.setAttribute("y1", 0); ln.setAttribute("x2", cx); ln.setAttribute("y2", cy); ln.setAttribute("class", "leader");
+      svg.append(ln);
+    }
     const c = document.createElementNS(NS, "circle");
-    c.setAttribute("cx", p.x); c.setAttribute("cy", -p.y);
+    c.setAttribute("cx", cx); c.setAttribute("cy", cy);
     c.setAttribute("r", p.index === sel ? 0.03 : (p.effects.length ? 0.019 : 0.013));
     c.setAttribute("class", "o" + p.owner);
     c.setAttribute("opacity", show.has(p.index) ? 1 : 0.15);
     if (modified(p)) c.classList.add("mod");
     if (p.index === sel) c.classList.add("sel");
-    c.style.cursor = "pointer";
-    c.addEventListener("click", () => pick(p.index));
-    const t = document.createElementNS(NS, "title"); t.textContent = `#${p.index} ${pname(p)} · ${OWN[p.owner] || ""} · ${p.effects.length} 效果`;
+    if (atOrigin) c.classList.add("origin");
+    if (moves.has(p.index)) c.classList.add("moved");
+    if (p.custom && p.custom.mode !== "override") c.classList.add("custom");
+    c.style.cursor = $("mDrag").checked ? "grab" : "pointer";
+    c.addEventListener("pointerdown", (e) => {
+      if (!$("mDrag").checked) return;
+      e.preventDefault(); dragging = { index: p.index, moved: false };
+      svg.setPointerCapture(e.pointerId);
+    });
+    c.addEventListener("click", () => { if (!dragging || !dragging.moved) pick(p.index); });
+    const t = document.createElementNS(NS, "title");
+    t.textContent = `#${p.index} ${pname(p)} · ${OWN[p.owner] || ""} · ${p.effects.length} 效果 · (${pos.x}, ${pos.y})` + (atOrigin ? " · 实际坐标在原点 (0,0)，这里为了看得见画在旁边" : "") + (moves.has(p.index) ? " · 未保存的新位置" : "");
     c.append(t); svg.append(c);
   }
+  renderPosBar();
 }
+$("svg").addEventListener("pointermove", (e) => {
+  if (!dragging) return;
+  const pt = svgPoint(e);
+  moves.set(dragging.index, { x: snapPos(pt.x), y: snapPos(pt.y) });
+  dragging.moved = true;
+  renderMap();
+  if (sel === dragging.index) renderPosBox();
+});
+function endDrag(e) {
+  if (!dragging) return;
+  const d = dragging;
+  setTimeout(() => { if (dragging === d) dragging = null; }, 0);
+  if (d.moved) { const p = planet(d.index); if (p && p.x === moves.get(d.index).x && p.y === moves.get(d.index).y) moves.delete(d.index); renderMap(); }
+  if (d.moved && sel !== d.index) { sel = d.index; const p = planet(sel); draft = freshDraft(p); renderList(); renderEditor(); }
+  else if (d.moved) renderPosBox();
+}
+$("svg").addEventListener("pointerup", endDrag);
+$("svg").addEventListener("pointercancel", endDrag);
+$("mDrag").addEventListener("change", renderMap);
+function renderPosBar() {
+  const n = moves.size;
+  $("mPending").textContent = n ? `未保存的位置改动 ${n} 颗：` + [...moves.keys()].map((i) => "#" + i).join(" ") : "坐标没有未保存的改动";
+  $("btnSavePos").disabled = !n; $("btnRevertPos").disabled = !n;
+  const warns = [];
+  for (const [i, pos] of moves) { const o = overlapsOf(i, pos); if (o.length) warns.push(`#${i} 和 ${o.map((q) => "#" + q.index).join("、")} 重叠`); }
+  $("mWarn").textContent = warns.join("；");
+}
+async function savePositions() {
+  if (!moves.size) return;
+  const positions = [...moves].map(([index, p]) => ({ index, x: p.x, y: p.y }));
+  try {
+    const r = await api("POST", "/positions", { positions });
+    moves.clear(); toast(`已保存 ${positions.length} 颗星的坐标，sequence ${r.sequence}。游戏约 1 分钟内拉到（是否立即重画星图未经实测）。`);
+    await load(true);
+  } catch (err) { if (err.message !== "401") toast("保存坐标失败：" + err.message, true); }
+}
+function revertPositions() { moves.clear(); renderMap(); renderPosBox(); }
+$("btnSavePos").addEventListener("click", savePositions);
+$("btnRevertPos").addEventListener("click", revertPositions);
+function renderPosBox() {
+  const p = sel === null ? null : planet(sel);
+  if (!p) return;
+  const pos = posOf(p);
+  $("pX").value = pos.x; $("pY").value = pos.y;
+  const parts = [];
+  if (moves.has(p.index)) parts.push(`未保存：原 (${p.x}, ${p.y}) → 新 (${pos.x}, ${pos.y})`);
+  else parts.push(`当前 (${p.x}, ${p.y})`);
+  if (p.atOrigin && !moves.has(p.index)) parts.push("在原点，和超级地球重叠，星图上看不见");
+  if (p.custom && p.custom.position) parts.push("坐标来自自创星球设置");
+  $("pPosState").textContent = parts.join(" · ");
+  const o = overlapsOf(p.index, pos);
+  $("pPosWarn").textContent = o.length ? "⚠ 和 " + o.map((q) => `#${q.index} ${pname(q)}`).join("、") + " 重叠（距离 < " + OVERLAP + "）" : "";
+  $("btnPosSave").disabled = !moves.size; $("btnPosRevert").disabled = !moves.has(p.index);
+}
+$("btnPosApply").addEventListener("click", () => {
+  const x = Number($("pX").value), y = Number($("pY").value);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) { toast("坐标要填数字", true); return; }
+  moves.set(sel, { x: snapPos(clampPos(x)), y: snapPos(clampPos(y)) }); renderMap(); renderPosBox();
+});
+$("btnPosOrigin").addEventListener("click", () => { moves.set(sel, { x: 0, y: 0 }); renderMap(); renderPosBox(); });
+$("btnPosSave").addEventListener("click", savePositions);
+$("btnPosRevert").addEventListener("click", () => { moves.delete(sel); renderMap(); renderPosBox(); });
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
   if (tab !== "orders" && b.dataset.tab === "orders" && draft && sel !== null && dirty() && !confirm("当前星球有未保存的修改，切换到指令页将留在未保存状态。继续？")) return;
   if (tab === "orders" && b.dataset.tab !== "orders" && oDraft && oDirty() && !confirm("当前指令有未保存的修改，切换页面将留在未保存状态。继续？")) return;
   tab = b.dataset.tab; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
   $("list").classList.toggle("hidden", tab !== "list");
   $("map").classList.toggle("hidden", tab !== "map");
-  $("planetFilters").classList.toggle("hidden", tab === "orders");
+  $("planetFilters").classList.toggle("hidden", tab === "orders" || tab === "custom");
   $("ordersPane").classList.toggle("hidden", tab !== "orders");
+  $("customPane").classList.toggle("hidden", tab !== "custom");
   showRightPane();
   if (tab === "map") renderMap();
   if (tab === "orders") renderOrders();
+  if (tab === "custom") renderCustom();
 }));
 
 // ---------- editor ----------
@@ -313,7 +436,7 @@ $("setAutoPair").addEventListener("change", (e) => saveSetting({ autoPairEffects
 
 function renderEditor() {
   const p = sel === null ? null : planet(sel);
-  if (tab === "orders") { $("empty").classList.add("hidden"); $("editor").classList.add("hidden"); return; }
+  if (tab === "orders" || tab === "custom") { $("empty").classList.add("hidden"); $("editor").classList.add("hidden"); return; }
   $("empty").classList.toggle("hidden", !!p); $("editor").classList.toggle("hidden", !p);
   $("orderEmpty").classList.add("hidden"); $("orderEditor").classList.add("hidden");
   if (!p) return;
@@ -344,6 +467,7 @@ function renderEditor() {
   $("btnSave").disabled = !dirty() || campBad;
   $("btnSave").title = campBad ? "先解决「战役」里的红色问题" : "";
   renderPicker();
+  renderPosBox();
 }
 $("pOwner").addEventListener("change", (e) => { draft.owner = Number(e.target.value); renderEditor(); });
 $("btnUndo").addEventListener("click", () => { const p = planet(sel); draft = freshDraft(p); renderEditor(); });
@@ -435,7 +559,7 @@ function download(name, text) {
   const a = el("a", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })), download: name });
   document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
-window.addEventListener("beforeunload", (e) => { if ((draft && sel !== null && dirty()) || (oDraft && oDirty())) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", (e) => { if ((draft && sel !== null && dirty()) || (oDraft && oDirty()) || moves.size || (xDraft && xDirty())) { e.preventDefault(); e.returnValue = ""; } });
 
 if (token()) load().then(() => { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); }).catch(() => {});
 
@@ -453,11 +577,13 @@ function orderKinds() { return (S.orders && S.orders.kinds) || []; }
 function kindMeta(id) { return orderKinds().find((k) => k.id === id) || orderKinds()[0] || {id:"major", zh:"重要指令", title_zh:"重要指令", title_en:"MAJOR ORDER", inferred:false, default_hours:72, default_medals:40, briefing:true}; }
 function orderById(id) { return (S.orders.assignments || []).find((a) => a.id32 === id); }
 function showRightPane() {
-  const onOrders = tab === "orders";
+  const onOrders = tab === "orders" || tab === "custom";
   $("empty").classList.toggle("hidden", onOrders || sel !== null);
   $("editor").classList.toggle("hidden", onOrders || sel === null);
-  $("orderEmpty").classList.toggle("hidden", !onOrders || oDraft);
-  $("orderEditor").classList.toggle("hidden", !onOrders || !oDraft);
+  $("customEmpty").classList.toggle("hidden", tab !== "custom" || !!xDraft);
+  $("customEditor").classList.toggle("hidden", tab !== "custom" || !xDraft);
+  $("orderEmpty").classList.toggle("hidden", tab !== "orders" || oDraft);
+  $("orderEditor").classList.toggle("hidden", tab !== "orders" || !oDraft);
 }
 
 function defaultTitle(kind, lang) { const m = kindMeta(kind); return lang === "en" ? m.title_en : m.title_zh; }
@@ -811,3 +937,157 @@ const stars = (() => {
   return { reset };
 })();
 applyLook();
+
+
+// ---------- 自创星球 (config customPlanets) ----------
+const X_HELP = {
+  new: "新建：用一个底图里没有的编号新增一颗星。settingsHash 选客户端里已有的地形模板（含 UVP、寂域源头、教程火星等隐藏行），游戏里的名字和地形都由它决定。服务器会同时写 planetInfos 和 planetStatus（同一编号、同一坐标）。保存后在「列表」里选中它，用原来的战役 / 城市分区 / 防守、效果和变种编辑器配置；任务组和具体任务由 host-ops F11 在入口星上选。【未验证】HellForge 下游戏是否接受新编号还没有实测。",
+  override: "覆盖：改底图里已有星球的字段，只改你填了的项。常用：换地形模板（settingsHash）、把 264/265 这类在原点的星挪出来、或把星藏到原点当入口星。删除这条设置就恢复底图。",
+};
+function xDirty() { return xDraft && JSON.stringify(xDraft) !== xOrig; }
+function customLabel(e) { const p = planet(e.index); return e.label || (p ? pname(p) : "#" + e.index); }
+function renderCustom() {
+  if (!S) return;
+  const box = $("customList"); box.replaceChildren();
+  const list = S.customPlanets || [];
+  if (!list.length) box.append(el("p", { class: "hint" }, "还没有自创星球或覆盖设置。"));
+  for (const e of list) {
+    const preset = (S.terrainPresets || []).find((t) => t.settingsHash === e.settingsHash);
+    box.append(el("div", { class: "prow" + (e.index === xSel ? " sel" : ""), onclick: () => pickCustom(e.index) },
+      el("span", { class: "idx" }, "#" + e.index),
+      el("span", { class: "pn" }, customLabel(e), el("small", {}, preset ? " " + preset.name : (e.settingsHash ? " hash " + e.settingsHash : ""))),
+      el("span", { class: "kbadge" }, e.mode === "override" ? "覆盖" : "新建"),
+      el("span", { class: "ec" }, e.hidden ? "原点" : (e.position ? `(${e.position.x}, ${e.position.y})` : ""))));
+  }
+  showRightPane();
+  renderCustomEditor();
+}
+function pickCustom(i) {
+  if (xDraft && xDirty() && !confirm("当前自创星球有未保存的修改，放弃？")) return;
+  const found = (S.customPlanets || []).find((e) => e.index === i);
+  xSel = i; xDraft = JSON.parse(JSON.stringify(found)); xOrig = JSON.stringify(found);
+  renderCustom();
+}
+function nextFreeIndex() {
+  const used = new Set([...(S.baseIndices || []), ...(S.customPlanets || []).map((e) => e.index)]);
+  let i = 274; while (used.has(i)) i++; return i;
+}
+$("btnNewCustom").addEventListener("click", () => {
+  if (xDraft && xDirty() && !confirm("当前自创星球有未保存的修改，放弃？")) return;
+  const t = (S.terrainPresets || [])[0];
+  xSel = "new"; xDraft = { index: nextFreeIndex(), mode: "new", label: t ? t.name + "（自创）" : "", settingsHash: t ? t.settingsHash : 0, hidden: true, initialOwner: 1, owner: 1 };
+  xOrig = "{}"; renderCustom();
+});
+$("btnNewOverride").addEventListener("click", () => {
+  if (xDraft && xDirty() && !confirm("当前自创星球有未保存的修改，放弃？")) return;
+  const idx = sel !== null && (S.baseIndices || []).includes(sel) ? sel : 264;
+  xSel = "new"; xDraft = { index: idx, mode: "override" }; xOrig = "{}"; renderCustom();
+});
+function optNum(v) { if (v === "" || v === null || v === undefined) return undefined; const n = Number(v); return Number.isFinite(n) ? n : NaN; }
+function setOrDel(key, v) { if (v === undefined) delete xDraft[key]; else xDraft[key] = v; }
+function xChecks() {
+  const d = xDraft, out = [];
+  const inBase = (S.baseIndices || []).includes(d.index);
+  if (!Number.isInteger(d.index) || d.index < 0) out.push(["err", "星球编号要是非负整数"]);
+  if (d.mode === "new" && inBase) out.push(["err", `#${d.index} 已在底图里：改用「覆盖现有星球」`]);
+  if (d.mode === "override" && !inBase) out.push(["err", `#${d.index} 不在底图里：改用「新建」`]);
+  if (d.mode === "new" && !d.settingsHash) out.push(["err", "新建需要地形模板 settingsHash"]);
+  for (const k of ["settingsHash", "planetNameId32", "planetBiomeId32", "sector", "maxHealth", "health", "copyRegionsFrom"])
+    if (k in d && !Number.isInteger(d[k])) out.push(["err", `${k} 要是整数`]);
+  if ("regenPerSecond" in d && !(d.regenPerSecond >= 0)) out.push(["err", "regenPerSecond 要是非负数"]);
+  if (d.position && (Math.abs(d.position.x) > 1 || Math.abs(d.position.y) > 1 || !Number.isFinite(d.position.x) || !Number.isFinite(d.position.y))) out.push(["err", "坐标要在 -1..1 之间"]);
+  const others = new Set([...(S.baseIndices || []), ...(S.customPlanets || []).map((e) => e.index)]);
+  for (const w of d.waypoints || []) if (!others.has(w) || w === d.index) out.push(["warn", `waypoint #${w} 不存在或是自己，保存后会被去掉`]);
+  if (d.position && !d.hidden) { const o = overlapsOf(d.index, d.position); if (o.length) out.push(["warn", "和 " + o.map((q) => "#" + q.index).join("、") + " 重叠"]); }
+  if (d.hidden) out.push(["info", "藏在原点 (0,0)：星图上和超级地球重叠，可以当 host-ops 入口星用（入口必须是战况里有的星）"]);
+  if (d.unreachable) out.push(["warn", "1190「无法抵达」可能让这颗星不出任务"]);
+  if ("planetNameId32" in d || "planetBiomeId32" in d) out.push(["warn", "planetNameId32 / planetBiomeId32 的含义没有核实"]);
+  const preset = (S.terrainPresets || []).find((t) => t.settingsHash === d.settingsHash);
+  if (d.settingsHash && !preset && !S.planets.some((p) => p.settingsHash === d.settingsHash)) out.push(["warn", "这个 settingsHash 不在预设和现有星球里（目录外，实验）"]);
+  if (d.mode === "new") out.push(["info", "【未验证】HellForge 下游戏是否接受新编号、能否开局，需要在游戏里实测"]);
+  for (const n of (S.customNotes || {})[String(d.index)] || []) out.push(["warn", "服务器（按已保存的配置）：" + n]);
+  return out;
+}
+function renderCustomEditor() {
+  if (!xDraft) return;
+  const d = xDraft;
+  $("xName").textContent = xSel === "new" ? (d.mode === "new" ? "新建星球" : "覆盖现有星球") : `#${d.index} ${customLabel(d)}`;
+  const p = planet(d.index);
+  $("xMeta").textContent = p ? `当前快照：settingsHash ${p.settingsHash} · 坐标 (${p.x}, ${p.y}) · ${OWN[p.owner] || p.owner} · ${p.campaign ? "有战役" : "无战役"}` : "保存后出现在列表和星图里";
+  $("xHelp").textContent = X_HELP[d.mode] || "";
+  $("xMode").value = d.mode; $("xIndex").value = d.index; $("xLabel").value = d.label || "";
+  const ps = $("xPreset"); ps.replaceChildren(el("option", { value: "" }, d.mode === "override" ? "（不改地形）" : "（自己填 settingsHash）"));
+  for (const t of S.terrainPresets || []) ps.append(el("option", { value: t.settingsHash, selected: t.settingsHash === d.settingsHash }, `${t.name} · ${t.zh} · ${t.settingsHash}`));
+  const donors = S.planets.filter((q) => q.settingsHash && !(S.terrainPresets || []).some((t) => t.settingsHash === q.settingsHash));
+  ps.append(el("optgroup", { label: "现有星球的地形" }, ...donors.map((q) => el("option", { value: q.settingsHash, selected: q.settingsHash === d.settingsHash && !(S.terrainPresets || []).some((t) => t.settingsHash === d.settingsHash) }, `#${q.index} ${pname(q)} · ${q.settingsHash}`))));
+  $("xPresetSrc").textContent = "预设来源：" + (S.terrainPresetSource || "");
+  $("xHash").value = d.settingsHash ?? ""; $("xRegions").value = d.copyRegionsFrom ?? "";
+  $("xNameId").value = d.planetNameId32 ?? ""; $("xBiomeId").value = d.planetBiomeId32 ?? "";
+  const pos = d.position || (p ? { x: p.x, y: p.y } : { x: 0, y: 0 });
+  $("xX").value = pos.x; $("xY").value = pos.y; $("xX").disabled = $("xY").disabled = !!d.hidden;
+  $("xSector").value = d.sector ?? ""; $("xWay").value = (d.waypoints || []).join(", ");
+  $("xHidden").checked = !!d.hidden; $("xUnreach").checked = !!d.unreachable; $("xDisabled").checked = !!d.disabled;
+  $("xInitOwner").value = d.initialOwner ?? ""; $("xOwner").value = d.owner ?? "";
+  $("xMaxHp").value = d.maxHealth ?? ""; $("xHp").value = d.health ?? ""; $("xRegen").value = d.regenPerSecond ?? "";
+  const msgs = xChecks(); const ul = $("xMsgs"); ul.replaceChildren(...msgs.map(([k, m]) => el("li", { class: k }, m)));
+  const bad = msgs.some(([k]) => k === "err");
+  $("btnSaveCustom").disabled = bad || (xSel !== "new" && !xDirty());
+  $("btnUndoCustom").disabled = !xDirty();
+  $("btnDeleteCustom").disabled = xSel === "new";
+  $("btnEditCampaign").disabled = !p;
+}
+function bindX(id, fn, ev) { $(id).addEventListener(ev || "change", (e) => { fn(e.target); renderCustomEditor(); }); }
+bindX("xMode", (t) => { xDraft.mode = t.value; });
+bindX("xIndex", (t) => { xDraft.index = Number(t.value); });
+bindX("xLabel", (t) => { setOrDel("label", t.value.trim() || undefined); }, "input");
+bindX("xPreset", (t) => { if (t.value) xDraft.settingsHash = Number(t.value); else if (xDraft.mode === "override") delete xDraft.settingsHash; });
+bindX("xHash", (t) => { setOrDel("settingsHash", optNum(t.value.trim())); });
+bindX("xRegions", (t) => { setOrDel("copyRegionsFrom", optNum(t.value)); });
+bindX("xNameId", (t) => { setOrDel("planetNameId32", optNum(t.value.trim())); });
+bindX("xBiomeId", (t) => { setOrDel("planetBiomeId32", optNum(t.value.trim())); });
+function xPos() { const x = optNum($("xX").value), y = optNum($("xY").value); if (x === undefined || y === undefined) delete xDraft.position; else xDraft.position = { x: snapPos(clampPos(x)), y: snapPos(clampPos(y)) }; }
+bindX("xX", xPos); bindX("xY", xPos);
+bindX("xSector", (t) => { setOrDel("sector", optNum(t.value)); });
+bindX("xWay", (t) => { const w = t.value.split(/[,，\s]+/).filter(Boolean).map(Number); setOrDel("waypoints", w.length ? w : undefined); });
+bindX("xHidden", (t) => { if (t.checked) xDraft.hidden = true; else delete xDraft.hidden; });
+bindX("xUnreach", (t) => { if (t.checked) xDraft.unreachable = true; else delete xDraft.unreachable; });
+bindX("xDisabled", (t) => { if (t.checked) xDraft.disabled = true; else delete xDraft.disabled; });
+bindX("xInitOwner", (t) => { setOrDel("initialOwner", optNum(t.value)); });
+bindX("xOwner", (t) => { setOrDel("owner", optNum(t.value)); });
+bindX("xMaxHp", (t) => { setOrDel("maxHealth", optNum(t.value)); });
+bindX("xHp", (t) => { setOrDel("health", optNum(t.value)); });
+bindX("xRegen", (t) => { setOrDel("regenPerSecond", optNum(t.value)); });
+$("btnAutoWay").addEventListener("click", () => {
+  const pos = xDraft.position || { x: Number($("xX").value), y: Number($("xY").value) };
+  if (xDraft.hidden) { toast("藏在原点时不连线", true); return; }
+  const near = S.planets.filter((q) => q.index !== xDraft.index && !q.atOrigin && q.x !== null)
+    .map((q) => [Math.hypot(q.x - pos.x, q.y - pos.y), q.index]).sort((a, b) => a[0] - b[0]).slice(0, 2).map((a) => a[1]);
+  xDraft.waypoints = near; renderCustomEditor();
+});
+$("btnUndoCustom").addEventListener("click", () => {
+  if (xSel === "new") { xSel = null; xDraft = null; xOrig = null; }
+  else { xDraft = JSON.parse(xOrig); }
+  renderCustom();
+});
+$("btnSaveCustom").addEventListener("click", async () => {
+  const body = { ...xDraft }; if (xSel !== "new" && xSel !== xDraft.index) body.oldIndex = xSel;
+  try {
+    const r = await api("POST", "/custom-planet", body);
+    xSel = r.entry.index; xOrig = JSON.stringify(r.entry); xDraft = JSON.parse(xOrig);
+    const warn = (r.warnings || []).length ? " 注意：" + r.warnings.join("；") : "";
+    toast(`已保存 #${r.entry.index}，sequence ${r.sequence}。${warn}`, false);
+    await load(true);
+  } catch (err) { if (err.message !== "401") toast("保存失败：" + err.message, true); }
+});
+$("btnDeleteCustom").addEventListener("click", async () => {
+  const d = xDraft;
+  const msg = d.mode === "new" ? `删除自创星球 #${d.index}？它在列表里的战役 / 效果设置也一起删除。` : `删除 #${d.index} 的覆盖设置（恢复底图的地形 / 坐标等）？`;
+  if (!confirm(msg)) return;
+  try { const r = await api("POST", "/custom-planet/delete", { index: xSel }); xSel = null; xDraft = null; xOrig = null; toast(`已删除，sequence ${r.sequence}`); await load(true); }
+  catch (err) { if (err.message !== "401") toast("删除失败：" + err.message, true); }
+});
+$("btnEditCampaign").addEventListener("click", () => {
+  const i = xDraft.index;
+  document.querySelector('.tabs button[data-tab="list"]').click();
+  if (tab === "list") { pick(i); const row = document.querySelector("#list .prow.sel"); if (row) row.scrollIntoView({ block: "center" }); }
+});
