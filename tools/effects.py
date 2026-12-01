@@ -5,13 +5,12 @@
   python3 tools/effects.py 1430 1431       # by id
   python3 tools/effects.py --type 40       # by effectType
   python3 tools/effects.py --planets       # only ids on a planet in the official base now
-Names are community/CPV labels (unverified against game localisation); type/hash/values are official.
+Names: verified internal names / official news / community / CPV labels (see verification_v2 column); type/hash/values are official.
 """
 import argparse, csv, json, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-RISK = {1408, 1409, 1410, 1411, 1414, 1417, 1418, 1426, 1427, 1428, 1430, 1431, 1432, 1433, 1434}
 
 
 def main():
@@ -41,8 +40,7 @@ def main():
         if a.terms and not any(t == str(eid) or (not t.isdigit() and t.lower() in text.lower()) for t in a.terms):
             continue
         n += 1
-        flag = " [25480438 未核实]" if eid in RISK else ""
-        print(f"{eid:>5} type {e['effectType']:>2} {e['valueTypes']} {e['values']}  {r.get('name_zh','?')} | {r.get('name_en','')}{flag}"
+        print(f"{eid:>5} type {e['effectType']:>2} {e['valueTypes']} {e['values']}  {r.get('name_zh','?')} | {r.get('name_en','')}"
               + (f"  planets {on[eid]}" if eid in on else ""))
     print(f"{n} of {len(gwe)}", file=sys.stderr)
 

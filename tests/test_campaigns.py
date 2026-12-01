@@ -293,6 +293,21 @@ class TestServerRules(Case):
         effects = {r["galacticEffectId"] for r in snap["status"]["planetActiveEffects"] if r["index"] == 3}
         self.assertEqual(effects & {1306, 1309}, {1306, 1309})
 
+    def test_no_old_hf_risk_markers(self):
+        # The old build-25480438 "at risk" list was removed; those IDs only get the generic notes.
+        self.assertFalse(hasattr(server, "UNVERIFIED_25480438"))
+        notes = camp.effect_risk_notes([1408, 1430, 1431, 1433, 1434, 1426], {}, {})
+        self.assertFalse(any("25480438" in n or "旧版" in n for n in notes), notes)
+        war, _snap = self.build({"base": "official", "planets": [{"index": 3, "effects": [1408, 1430, 1431]}]})
+        self.assertFalse(any("25480438" in n or "旧版" in n for n in war.campaign_notes.get(3, [])))
+
+    def test_mission_suppress_and_missing_pair_still_warn(self):
+        for eid in (1190, 1228, 1229, 1230, 1241, 1252, 1352, 1418):
+            self.assertIn(eid, server.MISSION_SUPPRESSING)
+        notes = camp.effect_risk_notes([1418, 1306], {1418: {}, 1306: {}}, EFFECT_TYPES)
+        self.assertTrue(any("不出任务" in n for n in notes), notes)
+        self.assertTrue(any("配对" in n for n in notes), notes)
+
     def test_keeps_unknown_duplicates_and_over_32(self):
         many = [e for e in sorted(EFFECT_TYPES) if not any(e in p for p in camp.EFFECT_PAIRS)][:35]
         many.extend([999001, 999001, 1418])
@@ -391,6 +406,14 @@ class TestAdminHttp(Case):
         self.httpd.server_close()
         os.environ.pop("HF_WAR_ADMIN_TOKEN", None)
         super().tearDown()
+
+    def test_catalog_has_no_risk_flag_and_1406_group(self):
+        import admin
+        cat = {e["id"]: e for e in admin.load_catalog(ROOT / "data", self.war.definitions)}
+        self.assertTrue(all("risk" not in e for e in cat.values()))
+        if 1406 in cat:
+            self.assertEqual(cat[1406]["group"], "星球环境与通路")
+            self.assertEqual(cat[1406]["zh"], "寂域内部星球")
 
     def call(self, method: str, path: str, body=None, token=TOKEN, origin=None):
         req = urllib.request.Request(f"http://127.0.0.1:{self.port}/admin/api{path}", method=method,

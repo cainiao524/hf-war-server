@@ -66,14 +66,6 @@ GWE_KEYS = (
     "values",
 )
 
-# Effect IDs the pack flagged as possibly missing content in game build 25480438.
-UNVERIFIED_25480438 = frozenset(
-    {
-        1408, 1409, 1410, 1411, 1414, 1417, 1418,
-        1426, 1427, 1428,
-        1430, 1431, 1432, 1433, 1434,
-    }
-)
 # HellForge PlanetModifiers.NoMissions, plus Calypso's 1190 (unreachable). Warning only.
 MISSION_SUPPRESSING = frozenset({1228, 1229, 1230, 1241, 1252, 1352, 1418, 1190})
 
@@ -566,7 +558,6 @@ class WarState:
         targets: list[dict] = []
         legacy: list[tuple[int, int, int]] = []  # (planet, enemy owner, count)
         notes: dict[int, list[str]] = defaultdict(list)
-        used_unverified: set[int] = set()
         for entry in self.config.get("planets") or []:
             if not isinstance(entry, dict) or not _is_int(entry.get("index")):
                 LOG.warning("Skipping a config planet without an integer index.")
@@ -610,8 +601,6 @@ class WarState:
                 effects_by_planet[index].append(eid)
                 if eid not in self.definitions:
                     undefined_ids.add(eid)
-                if eid in UNVERIFIED_25480438:
-                    used_unverified.add(eid)
             notes[index].extend(camp.effect_risk_notes(
                 effects_by_planet[index], self.definitions, effect_types, auto_paired=bool(partners)))
 
@@ -621,11 +610,6 @@ class WarState:
             for eid in effects_by_planet[index]
         ]
         self._apply_campaigns(status, info, original, targets, legacy, notes, war_time)
-        if used_unverified:
-            LOG.warning(
-                "Snapshot uses effect IDs that may lack content in game build 25480438: %s",
-                ", ".join(str(i) for i in sorted(used_unverified)),
-            )
 
         # The full catalogue every time, so a player who joins later has every definition (the game
         # asks /WarSeason/GalacticWarEffects only every ~15 minutes: PlanetModifiers.cs comment).

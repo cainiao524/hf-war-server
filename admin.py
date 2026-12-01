@@ -100,7 +100,6 @@ def load_catalog(data_dir: Path, definitions: dict[int, dict]) -> list[dict]:
                 except (KeyError, ValueError):
                     continue
     out = []
-    UNVERIFIED_25480438 = SERVER.UNVERIFIED_25480438
     for eid, d in definitions.items():
         r = names.get(eid, {})
         out.append({
@@ -112,7 +111,6 @@ def load_catalog(data_dir: Path, definitions: dict[int, dict]) -> list[dict]:
             "zh": r.get("name_zh") or f"效果 #{eid}",
             "en": r.get("name_en") or "",
             "community": r.get("community_name") or "",
-            "risk": eid in UNVERIFIED_25480438,
             "custom": eid >= 90000,
         })
     out.sort(key=lambda e: e["id"])
@@ -348,7 +346,7 @@ class Admin:
         }
 
     def preview(self) -> dict:
-        validate_snapshot, SnapshotError, UNVERIFIED_25480438 = SERVER.validate_snapshot, SERVER.SnapshotError, SERVER.UNVERIFIED_25480438
+        validate_snapshot, SnapshotError = SERVER.validate_snapshot, SERVER.SnapshotError
         snap = self.war.build_snapshot()
         problems: list[str] = []
         try:
@@ -365,7 +363,6 @@ class Admin:
             "problems": problems,
             "undefined": sorted(used - defined),
             "over32": sorted(i for i, n in per.items() if n > 32),
-            "risk": sorted(used & UNVERIFIED_25480438),
             "counts": {
                 "sequence": snap["sequence"], "time": snap["status"]["time"],
                 "gwe": len(snap["galacticWarEffects"]), "planetActiveEffects": len(snap["status"]["planetActiveEffects"]),

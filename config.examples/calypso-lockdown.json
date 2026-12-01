@@ -1,5 +1,5 @@
 {
-  "comment": "反过来：把 Calypso 的拒止效果 (1418 + 1190) 挂到别的星上（例：Peacock 216），那颗星的战役就不再提供任务（HellForge OpenWar/PlanetModifiers 的 NoMissions 规则）。1418 build 25480438 未核实。",
+  "comment": "反过来：把 Calypso 的拒止效果 (1418 + 1190) 挂到别的星上（例：Peacock 216），那颗星的战役就不再提供任务（HellForge OpenWar/PlanetModifiers 的 NoMissions 规则）。",
   "base": "official",
   "planets": [
     { "index": 216, "name": "Peacock", "effects": [1418, 1190] }

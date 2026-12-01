@@ -278,8 +278,6 @@ function effectWarns(p, d) {
   const msgs = [];
   const unknown = [...new Set(d.effects.filter((id) => !effById.has(id)))];
   if (unknown.length) msgs.push(`未登记的效果 ID（仍会保存）：${unknown.join("、")}。游戏里可能没有效果。`);
-  const risky = [...new Set(d.effects.filter((id) => (effById.get(id) || {}).risk))];
-  if (risky.length) msgs.push(`${risky.join("、")} 在 HellForge 用的游戏 build 25480438 上可能缺少文本或资源（紫色问号/崩溃风险）。先单独找一颗星，主机和客机一起测。`);
   const suppress = [...new Set(d.effects.filter((id) => NO_MISSIONS.has(id)))];
   if (suppress.length) msgs.push(`${suppress.join("、")} 可能导致该星不出任务。`);
   const cap = S.maxPerPlanet || 32;
@@ -329,7 +327,7 @@ function renderEditor() {
     const e = effById.get(id) || { zh: "未定义 #" + id, type: "?" };
     const isBase = p.baseEffects.includes(id);
     chips.append(el("span", { class: "chip " + (isBase ? "base" : "add"), title: `${e.en || ""} ${e.community ? "· " + e.community : ""} · valueTypes ${JSON.stringify(e.valueTypes)} values ${JSON.stringify(e.values)}${isBase ? " · 底图原有" : " · 新增"}` },
-      el("b", {}, id), e.zh, el("b", {}, "t" + e.type), e.risk ? el("span", { class: "risk" }, "旧版HF未核实") : null,
+      el("b", {}, id), e.zh, el("b", {}, "t" + e.type),
       el("button", { class: "ghost", title: "移除这条", onclick: () => {
         const ix = draft.effects.indexOf(id);
         if (ix >= 0) draft.effects.splice(ix, 1);
@@ -374,8 +372,8 @@ function fillPickerFilters() {
 }
 function renderPicker() {
   const box = $("picker"); box.replaceChildren();
-  const q = $("eq").value.trim().toLowerCase(), g = $("eGroup").value, t = $("eType").value, hide = $("eHideRisk").checked;
-  const rows = S.effects.filter((e) => (!g || e.group === g) && (!t || String(e.type) === t) && !(hide && e.risk) &&
+  const q = $("eq").value.trim().toLowerCase(), g = $("eGroup").value, t = $("eType").value;
+  const rows = S.effects.filter((e) => (!g || e.group === g) && (!t || String(e.type) === t) &&
     (!q || String(e.id) === q || String(e.id).startsWith(q) && /^\d+$/.test(q) || (e.zh + " " + e.en + " " + e.community).toLowerCase().includes(q)));
   const byGroup = new Map();
   for (const e of rows) { if (!byGroup.has(e.group)) byGroup.set(e.group, []); byGroup.get(e.group).push(e); }
@@ -391,12 +389,12 @@ function renderPicker() {
           if (mate !== null && !draft.effects.includes(mate)) toast(`#${e.id} 通常和 #${mate} 成对。不会自动添加，需要的话请点「补上缺失的配对」。`);
           renderEditor(); } },
         el("span", { class: "idx" }, e.id), el("span", { class: "etype" }, "t" + e.type),
-        el("span", {}, e.zh, el("small", {}, " " + (e.en || ""))), e.risk ? el("span", { class: "risk" }, "旧版HF未核实") : el("span", {})));
+        el("span", {}, e.zh, el("small", {}, " " + (e.en || ""))), el("span", {})));
     }
   }
   if (!rows.length) box.append(el("div", { class: "emptyhint" }, "没有匹配的效果"));
 }
-for (const id of ["eq", "eGroup", "eType", "eHideRisk"]) $(id).addEventListener("input", renderPicker);
+for (const id of ["eq", "eGroup", "eType"]) $(id).addEventListener("input", renderPicker);
 
 // ---------- header actions ----------
 async function saveSetting(body) {
@@ -427,7 +425,6 @@ $("btnPreview").addEventListener("click", async () => {
       el("p", {}, `sequence ${c.sequence} · 战争秒 ${c.time} · 定义 ${c.gwe} · 星球效果 ${c.planetActiveEffects} · 主令 ${c.assignments} · 新闻 ${c.news}`),
       r.over32.length ? el("p", { class: "warn" }, "超过 32 条的星球（已保留，仅提示）：" + r.over32.join(",")) : null,
       (r.undefined || []).length ? el("p", { class: "warn" }, "快照中未登记定义的效果 ID（已保留，仅提示）：" + r.undefined.join(",")) : null,
-      r.risk.length ? el("p", { class: "risk" }, "用到 build 25480438 风险 ID：" + r.risk.join(", ")) : null,
       el("button", { onclick: () => download("snapshot.json", JSON.stringify(r.snapshot)) }, "下载完整快照"),
       el("pre", {}, JSON.stringify({ ...r.snapshot, galacticWarEffects: `[${c.gwe} 条，下载查看]`, warInfo: "{…}", status: { ...r.snapshot.status, planetStatus: "[…]", planetRegions: "[…]", planetAttacks: "[…]" } }, null, 2)));
     $("dlgTitle").textContent = "快照预览（= 玩家拉到的 /v1/snapshot）"; $("dlg").showModal();

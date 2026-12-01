@@ -29,7 +29,7 @@
     <div class="actions">
       <label>底图 <select id="setBase"><option value="official">官方当前</option><option value="frozen">冻结 10-14</option></select></label>
       <label>定义 <select id="setScope"><option value="all">全部发送</option><option value="used">仅用到的</option></select></label>
-      <label title="默认关闭。打开后生成快照时会按 CPV 规则补上成对的 type40/type71（例如 1244 会带上 1386，1413 会带上 1414；1414 在旧版 HF 上有风险）"><input id="setAutoPair" type="checkbox"> 自动补配对效果</label>
+      <label title="默认关闭。打开后生成快照时会按 CPV 规则补上成对的 type40/type71（例如 1244 会带上 1386，1413 会带上 1414）"><input id="setAutoPair" type="checkbox"> 自动补配对效果</label>
       <button id="btnPreview">预览快照</button>
       <button id="btnExport">导出配置</button>
       <label class="btn">导入配置<input id="fileImport" type="file" accept="application/json,.json" hidden></label>
@@ -149,7 +149,6 @@
           <input id="eq" placeholder="搜索 ID / 名称（例：腐蚀、虫窝、1408）">
           <select id="eGroup"><option value="">全部分类</option></select>
           <select id="eType"><option value="">全部类型</option></select>
-          <label><input id="eHideRisk" type="checkbox"> 隐藏风险 ID</label>
         </div>
         <div class="add-id">
           <input id="eCustomId" inputmode="numeric" placeholder="任意效果 ID（目录外、重复都可以）">

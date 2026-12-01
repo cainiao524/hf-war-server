@@ -27,7 +27,6 @@ import orders
 from server import (
     MAX_EFFECTS_PER_PLANET,
     SCHEMA,
-    UNVERIFIED_25480438,
     WAR_ID,
     SnapshotError,
     WarState,
@@ -62,7 +61,6 @@ def extra_checks(snapshot: dict) -> list[str]:
     status = snapshot.get("status") or {}
     counts: Counter[int] = Counter()
     missing: set[int] = set()
-    unverified: set[int] = set()
     for row in status.get("planetActiveEffects") or []:
         if not isinstance(row, dict):
             notes.append("error: a planetActiveEffects row is not an object")
@@ -74,8 +72,6 @@ def extra_checks(snapshot: dict) -> list[str]:
         counts[index] += 1
         if eid not in ids:
             missing.add(eid)
-        if eid in UNVERIFIED_25480438:
-            unverified.add(eid)
     for index, n in counts.items():
         if n > MAX_EFFECTS_PER_PLANET:
             notes.append(f"warning: planet {index} has {n} effects (HellForge commonly caps at {MAX_EFFECTS_PER_PLANET}; all were kept)")
@@ -107,11 +103,6 @@ def extra_checks(snapshot: dict) -> list[str]:
             notes.append(f"warning: planet {index}: {line}")
     snapshot.setdefault("_check", {})["undefined_planet_effect_ids"] = sorted(missing)
     snapshot["_check"]["distinct_planet_effect_ids"] = len({r.get("galacticEffectId") for r in status.get("planetActiveEffects") or [] if isinstance(r, dict)})
-    if unverified:
-        notes.append(
-            "warning: these IDs may lack content in game build 25480438: "
-            + ", ".join(str(i) for i in sorted(unverified))
-        )
     notes.extend(campaign_checks(snapshot))
     notes.extend(assignment_checks(snapshot))
     for item in snapshot.get("news") or []:

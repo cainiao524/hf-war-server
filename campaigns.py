@@ -69,7 +69,7 @@ def effect_risk_notes(effects: list[int], definitions: dict | None, effect_types
                       auto_paired: bool = False) -> list[str]:
     """Non-blocking warnings for a planet's effect list. Never used to reject a save."""
     # Imported lazily: campaigns is loaded by server.py at import time.
-    from server import MAX_EFFECTS_PER_PLANET, MISSION_SUPPRESSING, UNVERIFIED_25480438
+    from server import MAX_EFFECTS_PER_PLANET, MISSION_SUPPRESSING
     notes: list[str] = []
     if not effects:
         return notes
@@ -79,9 +79,6 @@ def effect_risk_notes(effects: list[int], definitions: dict | None, effect_types
     if unknown:
         uniq = list(dict.fromkeys(unknown))
         notes.append("未登记的效果 ID（仍会写入快照，游戏里可能没有效果）：" + "、".join("#" + str(i) for i in uniq))
-    risk = [e for e in dict.fromkeys(effects) if e in UNVERIFIED_25480438]
-    if risk:
-        notes.append("旧版 HellForge（build 25480438）可能缺少文本或资源：" + "、".join("#" + str(i) for i in risk))
     suppress = [e for e in dict.fromkeys(effects) if e in MISSION_SUPPRESSING]
     if suppress:
         notes.append("这些效果可能导致该星不出任务：" + "、".join("#" + str(i) for i in suppress))
