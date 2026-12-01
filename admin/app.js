@@ -880,17 +880,22 @@ $("oConfigFirst").addEventListener("change", (e) => saveSetting({ configFirst: e
 
 // ---------- appearance: theme / glass / accent (localStorage; not secret) ----------
 const ACCENTS = ["#a78bfa", "#60a5fa", "#34d399", "#f2c94c", "#fb7185", "#f97316", "#22d3ee"];
-const pref = Object.assign({ mode: "dark", glass: "frosted", accent: ACCENTS[0], stars: true },
+const MOT = { accent: "#d2102b", ink: "#ffffff" };   // Ministry of Truth red/black style (default)
+const pref = Object.assign({ style: "mot", mode: "dark", glass: "frosted", accent: ACCENTS[0], stars: true },
   (() => { try { return JSON.parse(localStorage.getItem("hfwarLook") || "{}"); } catch (_) { return {}; } })());
 const mq = window.matchMedia("(prefers-color-scheme: light)");
 function inkFor(hex) { const n = parseInt(hex.slice(1), 16); const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; return l > 0.6 ? "#14121f" : "#ffffff"; }
 function applyLook() {
   const root = document.documentElement;
-  root.dataset.theme = pref.mode === "auto" ? (mq.matches ? "light" : "dark") : pref.mode;
+  if (!["mot", "glass"].includes(pref.style)) pref.style = "mot";
+  const mot = pref.style === "mot";
+  root.dataset.style = pref.style;
+  root.dataset.theme = mot ? "dark" : (pref.mode === "auto" ? (mq.matches ? "light" : "dark") : pref.mode);
   root.dataset.glass = pref.glass;
   if (!/^#[0-9a-f]{6}$/i.test(pref.accent)) pref.accent = ACCENTS[0];
-  root.style.setProperty("--accent", pref.accent);
-  root.style.setProperty("--accent-ink", inkFor(pref.accent));
+  root.style.setProperty("--accent", mot ? MOT.accent : pref.accent);
+  root.style.setProperty("--accent-ink", mot ? MOT.ink : inkFor(pref.accent));
+  document.querySelectorAll("#segStyle button").forEach((b) => b.classList.toggle("on", b.dataset.v === pref.style));
   document.querySelectorAll("#segMode button").forEach((b) => b.classList.toggle("on", b.dataset.v === pref.mode));
   document.querySelectorAll("#segGlass button").forEach((b) => b.classList.toggle("on", b.dataset.v === pref.glass));
   document.querySelectorAll("#accents button").forEach((b) => b.classList.toggle("on", b.dataset.v === pref.accent));
@@ -899,6 +904,7 @@ function applyLook() {
   stars.reset();
 }
 ACCENTS.forEach((c, i) => $("accents").append(el("button", { class: "a" + i, "data-v": c, title: c, onclick: () => { pref.accent = c; applyLook(); } })));
+document.querySelectorAll("#segStyle button").forEach((b) => b.addEventListener("click", () => { pref.style = b.dataset.v; applyLook(); }));
 document.querySelectorAll("#segMode button").forEach((b) => b.addEventListener("click", () => { pref.mode = b.dataset.v; applyLook(); }));
 document.querySelectorAll("#segGlass button").forEach((b) => b.addEventListener("click", () => { pref.glass = b.dataset.v; applyLook(); }));
 $("accentPick").addEventListener("input", (e) => { pref.accent = e.target.value; applyLook(); });
@@ -929,6 +935,7 @@ const stars = (() => {
       const tw = 0.55 + 0.45 * Math.sin(p.t);
       ctx.globalAlpha = p.a * tw * (light ? 0.55 : 1);
       ctx.fillStyle = p.r > 1.4 ? accent : (light ? "#4a4f7a" : "#ffffff");
+      if (document.documentElement.dataset.style === "mot") ctx.globalAlpha *= 0.5;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -1125,7 +1132,9 @@ $("btnUndoCustom").addEventListener("click", () => {
   renderCustom();
 });
 $("btnSaveCustom").addEventListener("click", async () => {
-  const body = { ...xDraft }; if (xSel !== "new" && xSel !== xDraft.index) body.oldIndex = xSel;
+  // Editing always names the entry it edits (oldIndex), so keeping or changing the number both work;
+  // the 新建 form says create:true so it can't silently overwrite an existing entry.
+  const body = { ...xDraft }; if (xSel === "new") body.create = true; else body.oldIndex = xSel;
   try {
     const r = await api("POST", "/custom-planet", body);
     xSel = r.entry.index; xOrig = JSON.stringify(r.entry); xDraft = JSON.parse(xOrig);
@@ -1264,3 +1273,114 @@ async function saveRegions(regions) {
 }
 $("btnRegSave").addEventListener("click", () => saveRegions(rDraft));
 $("btnRegReset").addEventListener("click", () => { if (confirm("删掉这颗星的分区设置，恢复底图分区？")) saveRegions(null); });
+
+// ---------- searchable dropdowns: every <select> opens a type-to-filter list ----------
+// The native <select> stays the source of truth (options are still built by the code above); this only
+// replaces its popup. Picking sets select.value and fires "change" like a native pick.
+const combo = (() => {
+  const LIMIT = 300;
+  let box = null, input = null, listEl = null, cur = null, items = [], hi = -1;
+  function build() {
+    box = el("div", { class: "combo hidden", role: "dialog" });
+    input = el("input", { type: "search", class: "combo-q", placeholder: "输入筛选：名称 / ID / hash…", autocomplete: "off", spellcheck: "false" });
+    listEl = el("div", { class: "combo-list", role: "listbox" });
+    box.append(input, listEl);
+    document.body.append(box);
+    input.addEventListener("input", render);
+    input.addEventListener("keydown", onKey);
+    listEl.addEventListener("mousedown", (e) => e.preventDefault());
+    document.addEventListener("mousedown", (e) => { if (cur && !box.contains(e.target) && e.target !== cur) close(); }, true);
+    addEventListener("resize", () => cur && place());
+    document.addEventListener("scroll", (e) => { if (cur && !box.contains(e.target)) place(); }, true);
+  }
+  function optionsOf(sel) {
+    const out = [];
+    for (const node of sel.children) {
+      if (node.tagName === "OPTGROUP") for (const o of node.children) out.push({ o, g: node.label });
+      else if (node.tagName === "OPTION") out.push({ o: node, g: "" });
+    }
+    return out;
+  }
+  function render() {
+    const terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const all = optionsOf(cur);
+    const hit = all.filter(({ o, g }) => { const s = (o.textContent + " " + o.value + " " + g).toLowerCase(); return terms.every((t) => s.includes(t)); });
+    items = hit.slice(0, LIMIT);
+    listEl.replaceChildren();
+    let lastG = null;
+    items.forEach((it, i) => {
+      if (it.g !== lastG) { lastG = it.g; if (it.g) listEl.append(el("div", { class: "combo-g" }, it.g)); }
+      const row = el("div", { class: "combo-o" + (it.o.selected ? " cur" : "") + (it.o.disabled ? " dis" : ""), role: "option", "data-i": i,
+        onclick: () => pick(i), onmousemove: () => setHi(i) }, it.o.textContent || "（空）");
+      listEl.append(row);
+    });
+    if (!items.length) listEl.append(el("div", { class: "combo-none" }, "没有匹配的选项"));
+    if (hit.length > LIMIT) listEl.append(el("div", { class: "combo-none" }, `还有 ${hit.length - LIMIT} 条没显示，继续输入缩小范围`));
+    const s = items.findIndex((it) => it.o.selected);
+    setHi(terms.length ? items.findIndex((it) => !it.o.disabled) : (s >= 0 ? s : 0), true);
+  }
+  function setHi(i, scroll) {
+    hi = i;
+    listEl.querySelectorAll(".combo-o").forEach((r) => r.classList.toggle("hi", Number(r.dataset.i) === i));
+    if (scroll) { const r = listEl.querySelector(`.combo-o[data-i="${i}"]`); if (r) r.scrollIntoView({ block: "nearest" }); }
+  }
+  function move(d) {
+    if (!items.length) return;
+    let i = hi;
+    for (let n = 0; n < items.length; n++) { i = (i + d + items.length) % items.length; if (!items[i].o.disabled) break; }
+    setHi(i, true);
+  }
+  function pick(i) {
+    const it = items[i]; if (!it || it.o.disabled) return;
+    const sel = cur; close();
+    if (sel.value !== it.o.value || sel.selectedIndex !== it.o.index) {
+      sel.selectedIndex = it.o.index;
+      sel.dispatchEvent(new Event("input", { bubbles: true }));
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    sel.focus();
+  }
+  function onKey(e) {
+    if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+    else if (e.key === "PageDown") { e.preventDefault(); move(10); }
+    else if (e.key === "PageUp") { e.preventDefault(); move(-10); }
+    else if (e.key === "Enter") { e.preventDefault(); pick(hi); }
+    else if (e.key === "Escape") { e.preventDefault(); const s = cur; close(); s && s.focus(); }
+    else if (e.key === "Tab") { close(); }
+  }
+  function place() {
+    const r = cur.getBoundingClientRect();
+    const w = Math.min(Math.max(r.width, 320), innerWidth - 16);
+    const below = innerHeight - r.bottom - 8, above = r.top - 8;
+    const up = below < 260 && above > below;
+    const h = Math.max(160, Math.min(420, up ? above : below));
+    box.style.width = w + "px";
+    box.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
+    box.style.maxHeight = h + "px";
+    if (up) { box.style.top = ""; box.style.bottom = (innerHeight - r.top + 2) + "px"; }
+    else { box.style.bottom = ""; box.style.top = (r.bottom + 2) + "px"; }
+  }
+  function open(sel, seed) {
+    if (!box) build();
+    if (sel.disabled || sel.multiple) return;
+    cur = sel; sel.setAttribute("aria-expanded", "true");
+    input.value = seed || "";
+    box.classList.remove("hidden"); place(); render();
+    input.focus();
+  }
+  function close() { if (!cur) return; cur.setAttribute("aria-expanded", "false"); cur = null; box.classList.add("hidden"); }
+  document.addEventListener("mousedown", (e) => {
+    const s = e.target.closest && e.target.closest("select");
+    if (!s || e.button !== 0 || s.disabled || s.multiple) return;
+    e.preventDefault();
+    if (cur === s) close(); else open(s);
+  });
+  document.addEventListener("keydown", (e) => {
+    const s = e.target;
+    if (!(s instanceof HTMLSelectElement) || s.disabled || s.multiple || cur === s || e.ctrlKey || e.metaKey) return;
+    if (e.key === "Enter" || e.key === " " || e.key === "F4" || (e.altKey && e.key === "ArrowDown")) { e.preventDefault(); open(s); }
+    else if (e.key.length === 1 && !e.altKey) { e.preventDefault(); open(s, e.key); }
+  });
+  return { open, close, isOpen: () => !!cur };
+})();

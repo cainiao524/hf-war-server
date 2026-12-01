@@ -239,6 +239,63 @@ class CustomPlanetAdmin(tc.Case):
         self.assertNotIn(274, infos)
         self.assertFalse([e for e in self.w.config.get("planets") or [] if e.get("index") == 274])
 
+    def test_edit_update_rename_467(self):
+        """自创星球创建后要能改：同号编辑（带或不带 oldIndex）、改号、撞号拒绝、PUT、删除。"""
+        base = {"index": 467, "mode": "new", "settingsHash": UVP_ALPHA, "hidden": True, "label": "测试"}
+        code, r = self.call("POST", "/custom-planet", {**base, "create": True})
+        self.assertEqual(code, 200, r)
+        # the 新建 form can't overwrite it
+        code, r = self.call("POST", "/custom-planet", {**base, "create": True})
+        self.assertEqual(code, 400)
+        # edit every field, keeping the number (what the panel sends: oldIndex == index)
+        edit = {"index": 467, "mode": "new", "settingsHash": UVP_ALPHA, "label": "改过", "position": {"x": 0.5, "y": -0.4},
+                "sector": 12, "waypoints": [0], "initialOwner": 2, "owner": 2, "maxHealth": 2000000, "health": 1500000,
+                "regenPerSecond": 5.5, "unreachable": True, "oldIndex": 467}
+        code, r = self.call("POST", "/custom-planet", edit)
+        self.assertEqual(code, 200, r)
+        e = next(x for x in self.w.config["customPlanets"] if x["index"] == 467)
+        self.assertEqual((e["label"], e["position"], e["owner"], e["health"], e["sector"]), ("改过", {"x": 0.5, "y": -0.4}, 2, 1500000, 12))
+        self.assertNotIn("hidden", e)
+        infos, status = rows(self.w.build_snapshot())
+        self.assertEqual(infos[467]["position"], status[467]["position"])
+        self.assertEqual(status[467]["owner"], 2)
+        # plain update without oldIndex/create (older clients, scripts) and via PUT
+        code, r = self.call("POST", "/custom-planet", {**base, "label": "无 oldIndex"})
+        self.assertEqual(code, 200, r)
+        code, r = self.call("PUT", "/custom-planet", {**base, "label": "PUT", "hidden": False})
+        self.assertEqual(code, 200, r)
+        self.assertEqual(next(x for x in self.w.config["customPlanets"] if x["index"] == 467)["label"], "PUT")
+        # second entry pointing at 467; campaign settings on 467
+        code, r = self.call("POST", "/custom-planet", {"index": 468, "mode": "new", "settingsHash": UVP_ALPHA, "waypoints": [467], "create": True})
+        self.assertEqual(code, 200, r)
+        code, r = self.call("POST", "/planet", {"index": 467, "effects": [1243]})
+        self.assertEqual(code, 200, r)
+        # rename onto a taken custom number / base number is refused
+        code, r = self.call("POST", "/custom-planet", {**base, "index": 468, "oldIndex": 467})
+        self.assertEqual(code, 400)
+        code, r = self.call("POST", "/custom-planet", {**base, "index": 5, "oldIndex": 467})
+        self.assertEqual(code, 400)
+        # rename to a free number: settings and references follow
+        code, r = self.call("POST", "/custom-planet", {**base, "index": 470, "oldIndex": 467})
+        self.assertEqual(code, 200, r)
+        idx = {x["index"] for x in self.w.config["customPlanets"]}
+        self.assertEqual(idx & {467, 468, 470}, {468, 470})
+        self.assertEqual(next(x for x in self.w.config["customPlanets"] if x["index"] == 468)["waypoints"], [470])
+        self.assertTrue([x for x in self.w.config["planets"] if x.get("index") == 470])
+        self.assertFalse([x for x in self.w.config["planets"] if x.get("index") == 467])
+        # stale oldIndex (already renamed) is a clear error, not a silent duplicate
+        code, r = self.call("POST", "/custom-planet", {**base, "oldIndex": 467})
+        self.assertEqual(code, 400)
+        self.assertIn("刷新", r["error"])
+        # override entries are editable too
+        code, r = self.call("POST", "/custom-planet", {"index": 264, "mode": "override", "position": {"x": -0.3, "y": 0.2}, "create": True})
+        self.assertEqual(code, 200, r)
+        code, r = self.call("POST", "/custom-planet", {"index": 264, "mode": "override", "position": {"x": -0.33, "y": 0.21}, "oldIndex": 264})
+        self.assertEqual(code, 200, r)
+        code, r = self.call("POST", "/custom-planet/delete", {"index": 470})
+        self.assertEqual(code, 200, r)
+        self.assertNotIn(470, {x["index"] for x in self.w.config["customPlanets"]})
+
     def test_import_validates_custom_planets(self):
         code, r = self.call("PUT", "/config", {"base": "official", "customPlanets": [{"index": 5, "settingsHash": 1}]})
         self.assertEqual(code, 400)

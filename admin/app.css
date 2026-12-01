@@ -200,3 +200,121 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb
 .rbtns{display:flex;align-items:flex-end}
 .rrow-btns{display:inline-flex;gap:4px}
 .rbar{gap:8px;margin-top:8px}
+
+/* ===================== 真理部（Ministry of Truth）红黑风格 =====================
+   Default style (html[data-style=mot]); the glass style above stays available in 外观.
+   Red = brand accent (bars, active tabs, primary buttons, borders); yellow = warnings only
+   (hazard stripes); errors = brighter pink-red with a ✖ marker so they are not confused with
+   the accent. Contrast on #0b0b0c: text 17:1, muted 9:1, faint 5.6:1, accent-on-white 5.6:1. */
+:root[data-style=mot]{
+  --accent:#d2102b; --accent-ink:#ffffff; --accent-hi:#a80c22;
+  --bg0:#070707; --bg1:#0b0b0c;
+  --text:#f4f4f2; --muted:#b9b9b4; --faint:#8f8f8a;
+  --glass:#0e0e10; --glass-strong:#121214; --glass-border:#34343a; --glass-hi:#17171a;
+  --field:#0a0a0b; --field-border:#45454c;
+  --blur:0px; --sat:100%; --radius:2px; --radius-s:2px;
+  --shadow:0 0 0 1px #000, 0 8px 24px rgba(0,0,0,.6);
+  --o1:#58b4ff; --o2:#ffb020; --o3:#ff5a4f; --o4:#b98cff;
+  --risk:#ffd400; --risk-bg:rgba(255,212,0,.09);
+  --danger:#ff7d93; --err-bg:rgba(255,40,80,.14);
+  --mark:#6ff3ff;
+  --hazard:repeating-linear-gradient(-45deg,#ffd400 0 7px,#111 7px 14px);
+  --redstripe:repeating-linear-gradient(-45deg,var(--accent) 0 8px,#0b0b0c 8px 16px);
+  --cond:"Bahnschrift SemiCondensed","Bahnschrift","Roboto Condensed","Arial Narrow","DejaVu Sans Condensed","Liberation Sans Narrow","Oswald",
+         "PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",sans-serif;
+  color-scheme:dark;
+}
+:root[data-style=mot] body{background:
+  linear-gradient(180deg,rgba(210,16,43,.10),transparent 220px),
+  repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px),
+  var(--bg0)}
+:root[data-style=mot] .nebula{display:none}
+:root[data-style=mot] .glass{background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--radius);box-shadow:var(--shadow);
+  -webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-style=mot] .left.glass,:root[data-style=mot] .right.glass{border-top:3px solid var(--accent)}
+:root[data-style=mot] h1,:root[data-style=mot] h3,:root[data-style=mot] .title,:root[data-style=mot] .pname,
+:root[data-style=mot] .ghead,:root[data-style=mot] .tabs button,:root[data-style=mot] .pophead b,:root[data-style=mot] .dlghead b,
+:root[data-style=mot] .cgrid label,:root[data-style=mot] .cregion-table th{font-family:var(--cond);text-transform:uppercase;letter-spacing:.06em}
+:root[data-style=mot] h3{color:var(--text);font-weight:800;font-size:13px;border-left:4px solid var(--accent);padding-left:8px}
+:root[data-style=mot] .camphead h3{border-left:4px solid var(--accent)}
+:root[data-style=mot] .pname{font-weight:800;font-size:23px;color:#fff}
+/* top bar: red ministry banner */
+:root[data-style=mot] .bar{background:#0d0d0f;border-top:0;border-bottom:3px solid var(--accent);position:relative;padding-left:20px}
+:root[data-style=mot] .bar::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--redstripe)}
+:root[data-style=mot] .title{color:#fff;background:var(--accent);padding:4px 12px;font-weight:800;letter-spacing:.08em}
+/* controls: hard edges */
+:root[data-style=mot] button,:root[data-style=mot] .btn{border-radius:2px;background:#151518;border:1px solid #4a4a52;font-family:var(--cond);letter-spacing:.04em;text-transform:uppercase}
+:root[data-style=mot] button:hover,:root[data-style=mot] .btn:hover{border-color:var(--accent);background:rgba(210,16,43,.16)}
+:root[data-style=mot] .primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:800}
+:root[data-style=mot] .primary:hover{background:var(--accent-hi)}
+:root[data-style=mot] .danger{color:var(--danger);border-color:rgba(255,125,147,.6)}
+:root[data-style=mot] .ghost{background:transparent}
+:root[data-style=mot] input,:root[data-style=mot] select,:root[data-style=mot] textarea{border-radius:2px;background:var(--field);border-color:var(--field-border)}
+:root[data-style=mot] input:focus,:root[data-style=mot] select:focus,:root[data-style=mot] textarea:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(210,16,43,.35)}
+:root[data-style=mot] select option{background:#111;color:var(--text)}
+:root[data-style=mot] code,:root[data-style=mot] pre{border-radius:2px}
+:root[data-style=mot] .tabs{gap:0;border-bottom:2px solid var(--accent);margin:0 12px;padding:12px 0 0}
+:root[data-style=mot] .tabs button{border-radius:0;border:1px solid #3a3a40;border-bottom:0;margin-right:-1px;font-weight:700}
+:root[data-style=mot] .tabs .on{background:var(--accent);color:#fff;border-color:var(--accent)}
+:root[data-style=mot] .seg{border-radius:2px}
+:root[data-style=mot] .seg button{border-radius:2px}
+:root[data-style=mot] .seg button.on{background:var(--accent);color:#fff}
+/* list rows / badges */
+:root[data-style=mot] .prow,:root[data-style=mot] .orow{border-radius:0;border:0;border-left:3px solid transparent;margin:0;border-bottom:1px solid #1c1c20}
+:root[data-style=mot] .prow:hover,:root[data-style=mot] .orow:hover{background:#18181b}
+:root[data-style=mot] .prow.sel,:root[data-style=mot] .orow.sel{background:rgba(210,16,43,.18);border-left-color:var(--accent)}
+:root[data-style=mot] .prow.mod{box-shadow:inset 3px 0 0 var(--mark)}
+:root[data-style=mot] .own,:root[data-style=mot] .kbadge,:root[data-style=mot] .cbadge,:root[data-style=mot] .risk,:root[data-style=mot] .chip{border-radius:2px}
+:root[data-style=mot] .kbadge,:root[data-style=mot] .cbadge{border-color:var(--accent);background:rgba(210,16,43,.16);color:#fff}
+:root[data-style=mot] .chip.add{border-color:var(--accent);background:rgba(210,16,43,.14)}
+/* warnings: yellow hazard stripes; errors: bright pink-red with ✖ */
+:root[data-style=mot] .warn,:root[data-style=mot] .medalnote,:root[data-style=mot] .cmsgs li.warn{position:relative;border-radius:0;border:1px solid rgba(255,212,0,.45);
+  background:var(--risk-bg);color:var(--risk);padding-left:22px}
+:root[data-style=mot] .warn::before,:root[data-style=mot] .medalnote::before,:root[data-style=mot] .cmsgs li.warn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:10px;background:var(--hazard)}
+:root[data-style=mot] .cmsgs li{border-radius:0}
+:root[data-style=mot] .cmsgs li.err{background:var(--err-bg);color:var(--danger);border:1px solid var(--danger);font-weight:600}
+:root[data-style=mot] .cmsgs li.err::before{content:"✖ 错误 ";font-weight:800}
+:root[data-style=mot] .cmsgs li.info{background:#141417;border-left:3px solid #6b6b73;color:var(--text)}
+:root[data-style=mot] .kbadge.inferred{border-color:var(--risk);background:var(--risk-bg);color:var(--risk)}
+:root[data-style=mot] .count.full,:root[data-style=mot] .err,:root[data-style=mot] .bad{color:var(--danger)}
+:root[data-style=mot] .toast{border-radius:0;border-left:6px solid var(--accent);background:#111114;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-style=mot] .toast.bad{border-color:var(--danger);border-left:6px solid var(--danger);color:var(--danger)}
+:root[data-style=mot] .toast.bad::before{content:"✖ "}
+/* boxes */
+:root[data-style=mot] .campbox,:root[data-style=mot] .posbox,:root[data-style=mot] .otask,:root[data-style=mot] .helpbox{border-radius:0;background:#111114;border:1px solid #2c2c31;border-top:2px solid #4a4a52}
+:root[data-style=mot] .picker{border-radius:0}
+:root[data-style=mot] .ghead{background:#1a0a0d;color:#fff;border-bottom:1px solid var(--accent);-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-style=mot] .erow:hover{background:rgba(210,16,43,.12)}
+:root[data-style=mot] .cregion-table th{background:#1a1a1e;color:#fff;font-size:11px}
+:root[data-style=mot] .legend{border-radius:0;background:#0e0e10;border:1px solid #34343a;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-style=mot] dialog{border-radius:0;border:1px solid #3a3a40;border-top:3px solid var(--accent);background:#0f0f11;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-style=mot] dialog::backdrop{background:rgba(0,0,0,.7);-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-style=mot] .card{border-top:4px solid var(--accent)}
+:root[data-style=mot] .card h1{color:#fff;font-weight:800}
+:root[data-style=mot] ::-webkit-scrollbar-thumb{background:#3a3a40;border-radius:0;border:2px solid #0b0b0c}
+:root[data-style=mot] ::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+/* star map: faction fills stay distinct; "modified" marker is cyan so it never sits red-on-red */
+:root[data-style=mot] .map svg{border-radius:0;background:radial-gradient(closest-side,rgba(210,16,43,.07),transparent),#09090a}
+:root[data-style=mot] .map circle.mod{stroke:var(--mark)}
+:root[data-style=mot] .map circle.custom{stroke:var(--mark)}
+:root[data-style=mot] .legend .mod{color:var(--mark)}
+:root[data-style=mot] .map circle.bound{stroke:#3a3a40}
+/* appearance panel: glass-only controls dimmed in this style */
+:root[data-style=mot] #segMode,:root[data-style=mot] #segGlass,:root[data-style=mot] #accents,:root[data-style=mot] #themePanel label.row:has(#accentPick){opacity:.4;pointer-events:none}
+:root:not([data-style=mot]) .motnote{display:none}
+
+/* searchable dropdown popup (all <select>) */
+select{cursor:pointer}
+.combo{position:fixed;z-index:50;display:flex;flex-direction:column;background:var(--glass-strong);border:1px solid var(--accent);
+  border-radius:var(--radius-s);box-shadow:0 12px 36px rgba(0,0,0,.55);overflow:hidden}
+.combo-q{margin:6px;border-radius:var(--radius-s)}
+.combo-list{overflow:auto;padding:0 0 6px;font-size:13px}
+.combo-g{position:sticky;top:0;padding:4px 10px;font-size:11px;color:var(--muted);background:var(--glass-hi);border-bottom:1px solid var(--glass-border);font-weight:700}
+.combo-o{padding:5px 12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.combo-o.hi{background:var(--accent);color:var(--accent-ink)}
+.combo-o.cur:not(.hi){box-shadow:inset 3px 0 0 var(--accent)}
+.combo-o.dis{opacity:.45;cursor:not-allowed}
+.combo-none{padding:8px 12px;color:var(--faint);font-size:12px}
+:root[data-style=mot] .combo{background:#0f0f11;border-radius:0;border-top:3px solid var(--accent)}
+:root[data-style=mot] .combo-g{background:#1a0a0d;color:#fff;text-transform:uppercase;letter-spacing:.05em;font-family:var(--cond)}
+:root[data-style=mot] .combo-q{border-radius:0}

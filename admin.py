@@ -213,7 +213,7 @@ class Admin:
                 code, payload = self.import_config(body)
             elif route == ("POST", "/settings"):
                 code, payload = self.settings(body)
-            elif route == ("POST", "/custom-planet"):
+            elif route in (("POST", "/custom-planet"), ("PUT", "/custom-planet")):
                 code, payload = self.set_custom_planet(body)
             elif route == ("POST", "/custom-planet/delete"):
                 code, payload = self.delete_custom_planet(body)
@@ -592,21 +592,38 @@ class Admin:
         """Add or replace one customPlanets entry (by index). Body: the entry, plus optional "oldIndex"."""
         if not isinstance(body, dict):
             return 400, {"error": "body must be an object"}
-        raw = {k: v for k, v in body.items() if k != "oldIndex"}
+        # "oldIndex": the entry being edited (may differ from "index" = rename/renumber).
+        # "create": true from the 新建 form: refuse to overwrite an existing entry.
+        # Neither: plain update-or-insert by index (an edit that keeps its number).
+        raw = {k: v for k, v in body.items() if k not in ("oldIndex", "create")}
         old = body.get("oldIndex")
+        create = body.get("create") is True
+        if old is not None and not _is_int(old):
+            return 400, {"error": "oldIndex 必须是整数"}
         try:
             entry = customplanets.normalize(raw, self._base_indices())
         except ValueError as error:
             return 400, {"error": str(error)}
         lst = self._custom_list()
-        if any(e.get("index") == entry["index"] for e in lst) and old != entry["index"]:
-            return 400, {"error": f"#{entry['index']} 已经有一条自创星球设置；请直接编辑那一条"}
+        existing = {e.get("index") for e in lst}
+        if old is not None and old not in existing:
+            return 400, {"error": f"#{old} 没有自创星球设置（可能已被删除或改号），请刷新后重试"}
+        if entry["index"] in existing and (create or (old is not None and old != entry["index"])):
+            return 400, {"error": f"#{entry['index']} 已经有一条自创星球设置；请直接编辑那一条或换个编号"}
+        renamed = old is not None and old != entry["index"]
         lst = [e for e in lst if e.get("index") not in (entry["index"], old)]
+        if renamed:
+            # Other custom entries pointing at the old number follow it.
+            for e in lst:
+                if isinstance(e.get("waypoints"), list):
+                    e["waypoints"] = [entry["index"] if w == old else w for w in e["waypoints"]]
+                if e.get("copyRegionsFrom") == old:
+                    e["copyRegionsFrom"] = entry["index"]
         lst.append(entry)
         lst.sort(key=lambda e: e.get("index", 0))
         cfg = copy.deepcopy(self.war.config)
         cfg["customPlanets"] = lst
-        if _is_int(old) and old != entry["index"]:
+        if renamed:
             # The planet's campaign / effect settings follow it to the new index.
             for e in cfg.get("planets") or []:
                 if isinstance(e, dict) and e.get("index") == old:
