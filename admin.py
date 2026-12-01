@@ -259,6 +259,24 @@ class Admin:
         owners = {p["index"]: p.get("owner") for p in status.get("planetStatus") or [] if isinstance(p, dict)}
         return effects, owners, info.get("planetInfos") or []
 
+    def _terrain_regions(self, base: str) -> dict[int, dict]:
+        """settingsHash -> planet regions of the base-war planet that uses it (WarInfo.planetRegions).
+        Regions are server-side war data keyed by planet index, not part of the client terrain row,
+        so hidden rows (no index in any war file) have no entry = unknown."""
+        info, _s, _a, _n, _f = self.war._base_bodies(base)
+        by_index = {p.get("index"): p.get("settingsHash") for p in info.get("planetInfos") or []
+                    if isinstance(p, dict) and _is_int(p.get("settingsHash"))}
+        out: dict[int, dict] = {h: {"planet": i, "count": 0, "sizes": {}} for i, h in by_index.items()}
+        has_regions = isinstance(info.get("planetRegions"), list)
+        for r in info.get("planetRegions") or []:
+            if not isinstance(r, dict) or r.get("planetIndex") not in by_index:
+                continue
+            row = out[by_index[r["planetIndex"]]]
+            row["count"] += 1
+            key = REGION_SIZE_ZH.get(r.get("regionSize"), str(r.get("regionSize")))
+            row["sizes"][key] = row["sizes"].get(key, 0) + 1
+        return out if has_regions else {}
+
     def _base_indices(self) -> set[int]:
         info, _s, _a, _n, _f = self.war._base_bodies(self.war.base_name())
         return {p.get("index") for p in info.get("planetInfos") or [] if isinstance(p, dict)}
@@ -381,6 +399,7 @@ class Admin:
             "hiddenTerrains": self.terrains["hidden"],
             "terrainSource": self.terrains["scope"],
             "terrainNameBuild": self.terrains.get("nameBuild"),
+            "terrainRegions": {str(h): v for h, v in self._terrain_regions(base).items()},
         }
 
     def preview(self) -> dict:

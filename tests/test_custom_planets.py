@@ -202,6 +202,13 @@ class CustomPlanetAdmin(tc.Case):
         self.assertIn(UVP_ALPHA, hidden)
         self.assertTrue(p["terrainHidden"])
         self.assertFalse(next(q for q in st["planets"] if q["index"] == 0)["terrainHidden"])
+        # city regions per terrain: known for base planets (WarInfo.planetRegions), unknown for hidden rows
+        se = next(q for q in st["planets"] if q["index"] == 0)
+        self.assertEqual(st["terrainRegions"][str(se["settingsHash"])]["count"], 7)
+        self.assertEqual(sum(st["terrainRegions"][str(se["settingsHash"])]["sizes"].values()), 7)
+        self.assertNotIn(str(UVP_ALPHA), st["terrainRegions"])
+        no_regions = [v for v in st["terrainRegions"].values() if v["count"] == 0]
+        self.assertTrue(no_regions)
         # planet editor works on the new index (campaign + variant effects)
         code, r = self.call("POST", "/planet", {"index": 274, "owner": 2, "effects": [1243, 1245],
                                                  "campaign": {"campaign": True, "campaign_type": 0, "campaign_race": 2}})

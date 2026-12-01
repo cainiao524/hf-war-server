@@ -948,17 +948,25 @@ const TERRAIN_GROUP = { featured: "隐藏地形 · UVP / 寂域 / 教程（火�
 function hiddenTerrains() { return S.hiddenTerrains || (S.terrainPresets || []).map((t) => ({ ...t, kind: "featured" })); }
 function hiddenTerrain(h) { return hiddenTerrains().find((t) => t.settingsHash === h); }
 function regionZh(r) { return REGION_ZH[r] || (r || "").replace(/^region_/, ""); }
+function regionInfo(h) {
+  const r = (S.terrainRegions || {})[String(h)];
+  if (!r) return { short: "分区未知", long: "城市分区：未知（分区是服务器 WarInfo 按星球编号定义的，这一行在战况数据里没有编号，静态数据推不出来）" };
+  if (!r.count) return { short: "无分区", long: `城市分区：0（底图 WarInfo 里 #${r.planet} 没有 planetRegions）` };
+  const parts = ["巨型城市", "城市", "小镇", "聚落"].filter((k) => r.sizes[k]).map((k) => `${k} ${r.sizes[k]}`);
+  for (const k of Object.keys(r.sizes)) if (!["巨型城市", "城市", "小镇", "聚落"].includes(k)) parts.push(`size ${k}: ${r.sizes[k]}`);
+  return { short: `分区 ${r.count}（${parts.join(" / ")}）`, long: `城市分区：${r.count} 个（${parts.join("、")}），来自底图 WarInfo 里 #${r.planet} 的 planetRegions；换地形不会带上分区，要用「复制城市分区自 ${r.planet}」` };
+}
 function terrainLabel(t) {
   const nm = t.zh ? `${t.zh} · ${t.name || ""} · ${t.debug}` : (t.name || "（无名）") + " · " + t.debug;
-  return `${nm} · ${t.setup}${t.region ? " / " + regionZh(t.region) : ""} · ${t.settingsHash}`;
+  return `${nm} · ${t.setup}${t.region ? " / " + regionZh(t.region) : ""} · ${regionInfo(t.settingsHash).short} · ${t.settingsHash}`;
 }
 function terrainDesc(h) {
   if (!h) return "";
   const t = hiddenTerrain(h);
   if (t) return `隐藏地形：${t.name || "（无名）"}，debug ${t.debug}，setup ${t.setup}，region ${t.region || "?"}${t.row !== undefined ? `，planet_data 第 ${t.row} 行` : ""}${t.note ? "；" + t.note : ""}。` +
-    (t.name ? "名字按 debug_name 从 hd2-datamined 对上（build " + (S.terrainNameBuild || "26088801") + "），" : "") + "settingsHash 来自 host-ops catalog_data.c。";
+    (t.name ? "名字按 debug_name 从 hd2-datamined 对上（build " + (S.terrainNameBuild || "26088801") + "），" : "") + "settingsHash 来自 host-ops catalog_data.c。" + regionInfo(h).long + "。";
   const q = S.planets.find((p) => p.settingsHash === h && !p.terrainHidden);
-  if (q) return `现有星球 #${q.index} ${pname(q)} 的地形：${q.terrain || q.biome || "?"}（选它等于复制那颗星的名字和地形）。`;
+  if (q) return `现有星球 #${q.index} ${pname(q)} 的地形：${q.terrain || q.biome || "?"}（选它等于复制那颗星的名字和地形）。` + regionInfo(h).long + "。";
   return "目录外的 settingsHash：不在 438 行里，游戏里会怎样未知（实验）。";
 }
 
@@ -1075,7 +1083,7 @@ function renderTerrainSelect() {
   const hid = new Set(hiddenTerrains().map((t) => t.settingsHash));
   const seen = new Set();
   const donors = S.planets.filter((q) => q.settingsHash && !hid.has(q.settingsHash) && !seen.has(q.settingsHash) && seen.add(q.settingsHash))
-    .map((q) => [q, `#${q.index} ${pname(q)} · ${q.terrain || q.biome || "?"} · ${q.settingsHash}`]).filter(([q, l]) => ok(l, q.settingsHash));
+    .map((q) => [q, `#${q.index} ${pname(q)} · ${q.terrain || q.biome || "?"} · ${regionInfo(q.settingsHash).short} · ${q.settingsHash}`]).filter(([q, l]) => ok(l, q.settingsHash));
   if (donors.length) ps.append(el("optgroup", { label: `现有星球的地形（${donors.length}）` }, ...donors.map(([q, l]) => el("option", { value: q.settingsHash, selected: q.settingsHash === d.settingsHash && !hid.has(d.settingsHash) }, l))));
   $("xPresetFilter").title = f ? `筛出隐藏地形 ${n} 条、现有星球 ${donors.length} 颗` : `隐藏地形 ${hid.size} 条`;
 }
