@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "hellforge_war": {
+      "command": "python",
+      "args": ["/AstrBot/data/hf-war/mcp_server.py", "--qq-group"],
+      "env": {
+        "HF_WAR_URL": "https://war.example.com",
+        "HF_WAR_AI_TOKEN": "REPLACE_WITH_SERVER_READ_TOKEN"
+      }
+    }
+  }
+}

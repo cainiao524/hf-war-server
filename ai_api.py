@@ -127,7 +127,8 @@ TOOLS = [
     tool("search_effects", "按名称、ID、类别查询效果；返回已核实配对。未自动添加任何配对。", obj({**PAGE, "type": integer(0)})),
     tool("search_terrains", "查询地形模板 hash；隐藏地形在游戏内是否可用尚未验证。", obj(PAGE)),
     tool("search_regions", "查询当前底图的城市分区模板。", obj(PAGE)),
-    tool("get_orders", "读取当前指令、新闻和任务模板。", obj({})),
+    tool("get_orders", "读取当前指令、新闻和任务模板。publicOnly:true 仅返回游戏快照已发布的指令和新闻。",
+         obj({"publicOnly": BOOL})),
     tool("get_config", "读取完整自定义配置和 revision。", obj({})),
     tool("preview_changes", "试算一批有序改动，返回差异、警告和 10 分钟有效的 planId；不保存配置。", obj({
         "expectedRevision": TEXT, "changes": array(ACTION, minItems=1, maxItems=32),
@@ -309,6 +310,10 @@ class AgentAPI:
             return self.preview(args, rev)
         if name == "commit_changes":
             return self.commit(args["planId"], rev)
+        if name == "get_orders" and args.get("publicOnly") is True:
+            snap = war.build_snapshot()
+            return {"revision": revision(war), "orders": {"warTime": snap["status"]["time"],
+                    "assignments": snap["assignments"], "news": snap["news"]}}
         state = self.admin.state()
         rev = revision(war)
         if name == "get_overview":

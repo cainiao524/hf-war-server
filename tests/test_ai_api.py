@@ -295,6 +295,101 @@ class AgentHttp(Case):
         self.call("commit_changes", {"planId": proposal["planId"]})
         self.assertEqual(self.call("get_planet", {"index": 9000})[0], 404)
 
+    def test_default_reset_requires_admin_and_fresh_revision_and_backs_up_once(self):
+        url = "/admin/api/page-defaults"
+        self.assertEqual(self.http(url, {"page": "orders"}, token=None)[0], 401)
+        self.assertEqual(self.http(url, {"page": "wrong"})[0], 400)
+        self.assertEqual(self.http(url, {"page": "list", "apply": 1})[0], 400)
+        self.assertEqual(self.http(url, {"page": "list", "apply": True})[0], 409)
+        self.http("/admin/api/settings", {"configFirst": True, "gweScope": "used"})
+        before = self.config.read_bytes()
+        backups = list((self.data / "config-backups").glob("*.json"))
+        code, preview = self.http(url, {"page": "orders"})
+        self.assertEqual(code, 200)
+        self.assertTrue(preview["changed"])
+        self.assertEqual(before, self.config.read_bytes())
+        self.assertEqual(backups, list((self.data / "config-backups").glob("*.json")))
+        self.http("/admin/api/settings", {"officialNews": False})
+        self.assertEqual(self.http(url, {"page": "orders", "apply": True, "expectedRevision": preview["revision"]})[0], 409)
+        before = self.config.read_bytes()
+        _, preview = self.http(url, {"page": "orders"})
+        count = len(list((self.data / "config-backups").glob("*.json")))
+        code, result = self.http(url, {"page": "orders", "apply": True, "expectedRevision": preview["revision"]})
+        self.assertEqual(code, 200, result)
+        self.assertTrue(result["changed"])
+        backups = sorted((self.data / "config-backups").glob("*.json"))
+        self.assertEqual(len(backups), count + 1)
+        self.assertEqual(backups[-1].read_bytes(), before)
+        cfg = json.loads(self.config.read_bytes())
+        self.assertTrue(cfg["officialNews"]); self.assertFalse(cfg["configFirst"])
+        self.assertEqual(cfg["gweScope"], "used")
+        _, repeated = self.http(url, {"page": "orders", "apply": True, "expectedRevision": result["revision"]})
+        self.assertFalse(repeated["changed"])
+        self.assertEqual(backups, sorted((self.data / "config-backups").glob("*.json")))
+
+    def test_custom_defaults_only_remove_new_planet_rows_not_existing_planet_or_orders(self):
+        cfg = {"base": "official", "planets": [{"index": 97, "owner": 2}, {"index": 9000, "effects": [1430]}],
+               "customPlanets": [{"index": 97, "mode": "override", "settingsHash": 721718208},
+                                {"index": 9000, "mode": "new", "settingsHash": 721718208}],
+               "news": [{"id": 12345, "message": "keep"}], "officialNews": False}
+        self.a._write_config(cfg, "isolated defaults test")
+        _, preview = self.http("/admin/api/page-defaults", {"page": "custom"})
+        self.assertEqual(preview["affected"]["removedPlanets"], [9000])
+        self.assertEqual(preview["affected"]["linkedPlanetEntries"], 1)
+        self.http("/admin/api/page-defaults", {"page": "custom", "apply": True, "expectedRevision": preview["revision"]})
+        saved = json.loads(self.config.read_bytes())
+        self.assertEqual(saved, {**cfg, "planets": [cfg["planets"][0]], "customPlanets": []})
+        self.assertEqual(self.call("get_planet", {"index": 9000})[0], 404)
+
+    def test_qq_group_tool_allowlist_scopes_and_player_facing_results(self):
+        read_key, write_key = "group-read-test-key-1234", "group-write-test-key-1234"
+        with patch.dict(os.environ, {"HF_WAR_AI_READ_TOKEN": read_key, "HF_WAR_AI_WRITE_TOKEN": write_key}):
+            self.httpd.admin = admin.Admin(self.w)
+        private_note = "only in the panel"
+        self.assertEqual(self.http("/admin/api/custom-planet", {"index": 97, "mode": "override", "note": private_note})[0], 200)
+        qq = mcp_server.Client(self.url, read_key, qq_group=True)
+        qq.opener = self.opener
+        allowed = {"get_overview", "search_planets", "get_planet", "search_effects", "get_orders"}
+        self.assertEqual({item["name"] for item in qq.tools()}, allowed)
+        for name, args in (("get_overview", {}), ("search_planets", {"query": "Calypso"}),
+                           ("get_planet", {"index": 97}), ("search_effects", {"query": "1430"})):
+            reply = qq.call(name, args)
+            self.assertFalse(reply["isError"], reply)
+            text = reply["content"][0]["text"]
+            self.assertNotIn(private_note, text)
+            self.assertNotIn('"revision"', text)
+            self.assertNotIn('"campaignConfig"', text)
+        for name in ("get_config", "commit_changes", "preview_changes"):
+            self.assertTrue(qq.call(name, {})["isError"], name)
+        default = mcp_server.Client(self.url, self.TOKEN, header="X-Admin-Token")
+        default.opener = self.opener
+        self.assertIn("get_config", [t["name"] for t in default.tools()])
+        with self.assertRaises(mcp_server.GroupTokenError):
+            mcp_server.Client(self.url, self.TOKEN, header="X-Admin-Token", qq_group=True)
+        bad = mcp_server.Client(self.url, write_key, qq_group=True)
+        bad.opener = self.opener
+        with self.assertRaises(mcp_server.GroupTokenError):
+            bad.tools()
+        with self.assertRaises(mcp_server.GroupTokenError):
+            mcp_server.Client(self.url, read_key, allow_write=True, qq_group=True)
+
+    def test_qq_orders_only_show_effective_snapshot(self):
+        # Official news fills the snapshot; the panel still contains the non-published item.
+        read_key = "group-orders-test-key-12345"
+        with patch.dict(os.environ, {"HF_WAR_AI_READ_TOKEN": read_key}):
+            self.httpd.admin = admin.Admin(self.w)
+        self.w.official["news"] = [{"id": i, "published": 1, "type": 0, "message": f"official {i}"} for i in range(1, 17)]
+        self.assertEqual(self.http("/admin/api/orders", {"news": [{"id": 2000, "message": "not in the snapshot"}]})[0], 200)
+        self.assertEqual(self.call("get_orders")[1]["orders"]["news"][0]["id"], 2000)
+        qq = mcp_server.Client(self.url, read_key, qq_group=True)
+        qq.opener = self.opener
+        current = json.loads(qq.call("get_orders", {})["content"][0]["text"])
+        _, snap = self.http("/v1/snapshot", token=None)
+        self.assertEqual(current["news"], snap["news"])
+        self.assertEqual(current["assignments"], snap["assignments"])
+        self.assertEqual([n["id"] for n in current["news"]], list(range(1, 17)))
+        self.assertTrue(qq.call("get_orders", {"publicOnly": False})["isError"])
+
     def test_mcp_read_only_write_mode_and_transport(self):
         client = mcp_server.Client(self.url, self.TOKEN, header="X-Admin-Token")
         client.opener = self.opener

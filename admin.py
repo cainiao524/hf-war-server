@@ -285,6 +285,8 @@ class Admin:
             code, payload = self.set_planet_regions(body)
         elif route == ("POST", "/orders"):
             code, payload = self.set_orders(body)
+        elif route == ("POST", "/page-defaults"):
+            code, payload = self.page_defaults(body)
         else:
             code, payload = 404, {"error": "not found"}
         return code, payload
@@ -819,6 +821,75 @@ class Admin:
         if len(cfg["planets"]) == before:
             return 200, {"ok": True, "unchanged": True, "sequence": self.war.sequence}
         return 200, self._write_config(cfg, f"reset planet {index}")
+
+    def page_defaults(self, body: dict) -> tuple[int, dict]:
+        """Preview/apply one page's no-override baseline, never replace the whole config."""
+        from ai_api import revision
+
+        pages = ("list", "map", "orders", "custom", "settings")
+        if (body.get("page") not in pages or type(body.get("apply", False)) is not bool
+                or set(body) - {"page", "apply", "expectedRevision"}):
+            return 400, {"error": "无效的恢复页面或参数"}
+        page, rev = body["page"], revision(self.war)
+        if body.get("apply") and body.get("expectedRevision") != rev:
+            return 409, {"error": "预览后战局已更新，请重新预览再恢复。"}
+        cfg = copy.deepcopy(self.war.config)
+        custom = cfg.get("customPlanets") or []
+        planets = cfg.get("planets") or []
+        affected = {}
+
+        def strip_custom(keys: set[str]) -> None:
+            kept, changed = [], []
+            for entry in custom:
+                if not isinstance(entry, dict) or not keys.intersection(entry):
+                    kept.append(entry)
+                    continue
+                changed.append(entry.get("index"))
+                cleaned = {k: v for k, v in entry.items() if k not in keys}
+                # A pure generated override has nothing left to apply. Keep custom
+                # labels/notes and new planets even when removing their map positions.
+                if cleaned.get("mode") != "override" or set(cleaned) - {"index", "mode"}:
+                    kept.append(cleaned)
+            if changed:
+                cfg["customPlanets"] = kept
+            affected["indices"] = changed
+
+        if page == "list":
+            affected["planetEntries"] = len(planets)
+            affected["planetIndices"] = [p.get("index") for p in planets if isinstance(p, dict)]
+            if planets:
+                cfg["planets"] = []
+            strip_custom({"regions", "copyRegionsFrom"})
+        elif page == "map":
+            strip_custom({"position", "hidden"})
+        elif page == "custom":
+            affected["indices"] = [p.get("index") for p in custom if isinstance(p, dict)]
+            base_indices = self._base_indices()
+            removed = {p["index"] for p in custom if isinstance(p, dict) and _is_int(p.get("index"))
+                       and p.get("mode", "new") == "new" and p["index"] not in base_indices}
+            kept = [p for p in planets if not (isinstance(p, dict) and p.get("index") in removed)]
+            affected["removedPlanets"] = sorted(removed)
+            affected["linkedPlanetEntries"] = len(planets) - len(kept)
+            if custom:
+                cfg["customPlanets"] = []
+            if len(kept) != len(planets):
+                cfg["planets"] = kept
+        elif page == "orders":
+            for k in ("assignments", "news"):
+                affected[k] = len(cfg.get(k) or [])
+                if cfg.get(k):
+                    cfg[k] = []
+        defaults = ({"officialAssignments": True, "officialNews": True, "configFirst": False} if page == "orders"
+                    else {"base": "official", "gweScope": "all", "autoPairEffects": False, "liberationRace": "enemy"} if page == "settings" else {})
+        if defaults:
+            affected["settings"] = {k: v for k, v in defaults.items() if cfg.get(k, v) != v}
+            cfg.update(affected["settings"])
+        changed = cfg != self.war.config
+        response = {"ok": True, "page": page, "revision": rev, "changed": changed, "affected": affected}
+        if body.get("apply") and changed:
+            response.update(self._write_config(cfg, f"restore page defaults: {page}"))
+            response["revision"] = revision(self.war)
+        return 200, response
 
     def import_config(self, body: dict) -> tuple[int, dict]:
         if not isinstance(body, dict):

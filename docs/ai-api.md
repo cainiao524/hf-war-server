@@ -38,6 +38,8 @@ python /absolute/path/to/tools/mcp_server.py
 
 首次尝试可让 AI 执行：「查一下卡吕普索（Calypso）的编号、当前归属和效果。」要试改动，可说：「只预览给卡吕普索添加 `1430` 和 `1431` 后的变化，保留其余效果。把警告列给我。」只支持远程 HTTP MCP 的客户端不能直接使用这个 stdio 脚本；可改用下方 HTTP 接口或 OpenAPI。
 
+在 QQ 群里用 AstrBot 时，使用 `--qq-group` 和独立只读令牌；只提供 5 个玩家查询工具。步骤和可导入的配置见 [QQ 机器人接入](qq-bot.md)。在自己的通用 MCP 客户端中，若确实需要沿用管理令牌，设置 `HF_WAR_ADMIN_TOKEN`，不设置 `HF_WAR_AI_TOKEN`（同时设置时后者优先），需要写入再加 `--allow-write`。
+
 ## 3. 用 HTTP / OpenAPI 接入
 
 所有下面的请求都带第 1 节的一个认证头。模型只需要工具描述和参数；由客户端负责发送 HTTP。
