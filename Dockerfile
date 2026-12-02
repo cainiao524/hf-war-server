@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 WORKDIR /app
-COPY server.py admin.py campaigns.py customplanets.py orders.py validate.py config.json ./
+COPY server.py admin.py ai_api.py campaigns.py customplanets.py orders.py validate.py config.json ./
 COPY admin ./admin
 COPY tools ./tools
 COPY config.examples ./config.examples

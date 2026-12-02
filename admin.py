@@ -2,7 +2,8 @@
 
 Security model
 - Disabled unless HF_WAR_ADMIN_TOKEN (>= 16 chars) or HF_WAR_ADMIN_TOKEN_SHA256 (hex) is set. No default.
-- Every /admin/api/* call needs the header  X-Admin-Token: <token>.  No cookies are used, so a
+- Panel API calls need X-Admin-Token. /admin/api/ai/* can independently accept scoped X-AI-Token
+  credentials (read or edit); those keys never authenticate to the panel. No cookies are used, so a
   cross-site page cannot make an authenticated request (CSRF-safe); a cross-origin Origin header is
   refused as well.
 - Failed tokens: 10 per IP per 15 minutes, then 429 for that IP.
@@ -45,13 +46,13 @@ def _is_int(v: Any) -> bool:
 
 
 class AdminAuth:
-    def __init__(self) -> None:
-        token = os.environ.get("HF_WAR_ADMIN_TOKEN", "")
-        digest = os.environ.get("HF_WAR_ADMIN_TOKEN_SHA256", "").strip().lower()
+    def __init__(self, key: str = "HF_WAR_ADMIN_TOKEN") -> None:
+        token = os.environ.get(key, "")
+        digest = os.environ.get(key + "_SHA256", "").strip().lower()
         self.digest: bytes | None = None
         if token:
             if len(token) < 16:
-                LOG.error("HF_WAR_ADMIN_TOKEN is shorter than 16 characters; the admin panel stays disabled.")
+                LOG.error("%s is shorter than 16 characters; this credential is disabled.", key)
             else:
                 self.digest = hashlib.sha256(token.encode("utf-8")).digest()
         elif digest:
@@ -60,9 +61,9 @@ class AdminAuth:
                 if len(raw) == 32:
                     self.digest = raw
                 else:
-                    LOG.error("HF_WAR_ADMIN_TOKEN_SHA256 is not 64 hex characters; admin disabled.")
+                    LOG.error("%s_SHA256 is not 64 hex characters; this credential is disabled.", key)
             except ValueError:
-                LOG.error("HF_WAR_ADMIN_TOKEN_SHA256 is not hex; admin disabled.")
+                LOG.error("%s_SHA256 is not hex; this credential is disabled.", key)
         self.fails: dict[str, deque[float]] = defaultdict(deque)
         self.lock = threading.Lock()
 
@@ -78,16 +79,13 @@ class AdminAuth:
                 q.popleft()
             return len(q) >= FAIL_LIMIT
 
-    def check(self, ip: str, supplied: str | None) -> bool:
-        if not self.enabled or not supplied:
-            ok = False
-        else:
-            ok = hmac.compare_digest(hashlib.sha256(supplied.encode("utf-8")).digest(), self.digest)  # type: ignore[arg-type]
-        if not ok:
-            with self.lock:
-                self.fails[ip].append(time.time())
-            LOG.warning("Admin: rejected token from %s", ip)
-        return ok
+    def matches(self, supplied: str | None) -> bool:
+        return bool(self.digest and supplied and hmac.compare_digest(hashlib.sha256(supplied.encode("utf-8")).digest(), self.digest))
+
+    def rejected(self, ip: str) -> None:
+        with self.lock:
+            self.fails[ip].append(time.time())
+        LOG.warning("Admin: rejected token from %s", ip)
 
 
 # 敌人变种 sub-groups by race, in this order. A variant's race comes from the race words in its
@@ -196,7 +194,9 @@ class Admin:
         self.planet_names = load_planet_names(war.data_dir)
         self.region_names = load_region_names(war.data_dir)
         self.terrains = customplanets.load_terrains(war.data_dir)
-        self.write_lock = threading.Lock()
+        self.write_lock = threading.RLock()
+        from ai_api import AgentAPI
+        self.agent_api = AgentAPI(self)
         if self.auth.enabled:
             LOG.info("Admin panel enabled at /admin (token required; keep it behind HTTPS).")
         else:
@@ -208,8 +208,9 @@ class Admin:
         path = urlparse(h.path).path.rstrip("/") or "/"
         if method in ("POST", "PUT"):
             h.close_connection = True  # a refused request may leave its body unread
-        if not self.auth.enabled:
-            h._send_json(404, {"error": "admin disabled: set HF_WAR_ADMIN_TOKEN (>= 16 chars) and restart"})
+        is_agent = path.startswith("/admin/api/ai/")
+        if not self.auth.enabled and not (is_agent and self.agent_api.enabled):
+            h._send_json(404, {"error": "agent API disabled" if is_agent else "admin disabled: set HF_WAR_ADMIN_TOKEN (>= 16 chars) and restart"})
             return
         if method in ("GET", "HEAD") and path in ("/admin", "/admin/index.html"):
             return self._static(h, "index.html", "text/html; charset=utf-8")
@@ -230,46 +231,63 @@ class Admin:
             if urlparse(origin).netloc != host:
                 h._send_json(403, {"error": "cross-origin request refused"})
                 return
-        if not self.auth.check(ip, h.headers.get("X-Admin-Token")):
-            h._send_json(401, {"error": "bad or missing X-Admin-Token"})
+        role = self.agent_api.role(h.headers) if is_agent else ("write" if self.auth.matches(h.headers.get("X-Admin-Token")) else None)
+        if role is None:
+            self.auth.rejected(ip)
+            h._send_json(401, {"error": "bad or missing agent credential" if is_agent else "bad or missing X-Admin-Token"})
             return
         route = (method, path[len("/admin/api"):])
         try:
-            if route == ("GET", "/state"):
-                return h._send_json(200, self.state())
-            if route == ("GET", "/config"):
-                return h._send_json(200, copy.deepcopy(self.war.config))
-            if route == ("GET", "/preview"):
-                return h._send_json(200, self.preview())
             body = h._read_json() if method in ("POST", "PUT") else None
             if method in ("POST", "PUT") and body is None:
                 return
-            if route == ("POST", "/planet"):
-                code, payload = self.set_planet(body)
-            elif route == ("POST", "/planet/reset"):
-                code, payload = self.reset_planet(body)
-            elif route == ("POST", "/campaign/restart"):
-                code, payload = self.restart_defense(body)
-            elif route == ("PUT", "/config"):
-                code, payload = self.import_config(body)
-            elif route == ("POST", "/settings"):
-                code, payload = self.settings(body)
-            elif route in (("POST", "/custom-planet"), ("PUT", "/custom-planet")):
-                code, payload = self.set_custom_planet(body)
-            elif route == ("POST", "/custom-planet/delete"):
-                code, payload = self.delete_custom_planet(body)
-            elif route == ("POST", "/positions"):
-                code, payload = self.set_positions(body)
-            elif route == ("POST", "/planet-regions"):
-                code, payload = self.set_planet_regions(body)
-            elif route == ("POST", "/orders"):
-                code, payload = self.set_orders(body)
-            else:
-                code, payload = 404, {"error": "not found"}
+            if is_agent and method in ("GET", "HEAD"):
+                code, payload = self.agent_api.discovery(route[1][len("/ai/"):], role)
+                return h._send_json(code, payload)
+            # Keep reads, validation and writes in one transaction. The AI API also uses
+            # this lock, so a panel save cannot race a preview revision check. Network I/O
+            # stays outside the locks used by the public snapshot and mission endpoints.
+            with self.write_lock, self.war._lock:
+                self.war.refresh_sources()
+                if is_agent:
+                    code, payload = self.agent_api.invoke(method, route[1][len("/ai/"):], body, role)
+                else:
+                    code, payload = self._dispatch(route, body)
             h._send_json(code, payload)
         except Exception as error:  # noqa: BLE001 - never leak a stack trace to the client
             LOG.exception("Admin request failed")
             h._send_json(500, {"error": f"server error: {type(error).__name__}"})
+
+    def _dispatch(self, route: tuple[str, str], body: Any) -> tuple[int, dict]:
+        if route == ("GET", "/state"):
+            return 200, self.state()
+        if route == ("GET", "/config"):
+            return 200, copy.deepcopy(self.war.config)
+        if route == ("GET", "/preview"):
+            return 200, self.preview()
+        if route == ("POST", "/planet"):
+            code, payload = self.set_planet(body)
+        elif route == ("POST", "/planet/reset"):
+            code, payload = self.reset_planet(body)
+        elif route == ("POST", "/campaign/restart"):
+            code, payload = self.restart_defense(body)
+        elif route == ("PUT", "/config"):
+            code, payload = self.import_config(body)
+        elif route == ("POST", "/settings"):
+            code, payload = self.settings(body)
+        elif route in (("POST", "/custom-planet"), ("PUT", "/custom-planet")):
+            code, payload = self.set_custom_planet(body)
+        elif route == ("POST", "/custom-planet/delete"):
+            code, payload = self.delete_custom_planet(body)
+        elif route == ("POST", "/positions"):
+            code, payload = self.set_positions(body)
+        elif route == ("POST", "/planet-regions"):
+            code, payload = self.set_planet_regions(body)
+        elif route == ("POST", "/orders"):
+            code, payload = self.set_orders(body)
+        else:
+            code, payload = 404, {"error": "not found"}
+        return code, payload
 
     def _static(self, h: Any, name: str, ctype: str) -> None:
         path = STATIC / name
@@ -516,7 +534,7 @@ class Admin:
             out.append(e)
         return out, None
 
-    def set_planet(self, body: dict) -> tuple[int, dict]:
+    def set_planet(self, body: dict, *, effect_config: dict | None = None, keep_owner: bool = False) -> tuple[int, dict]:
         index = body.get("index")
         base_eff, base_owner, _infos = self._base_effects(self.war.base_name())
         if not _is_int(index) or index not in base_owner:
@@ -535,11 +553,17 @@ class Admin:
         entry["name"] = entry_old.get("name") or names.get("en") or cust.get("label") or str(index)
         if owner is not None and owner != base_owner.get(index):
             entry["owner"] = owner
+        if keep_owner and "owner" in entry_old:
+            entry["owner"] = entry_old["owner"]
         # desired is the full list the panel shows (order and duplicates kept).
         # removeEffects strips every official copy of an id, so if the user wants fewer
         # than the official count of some id, fall back to clearEffects + the exact list.
         desired_c, base_c = Counter(desired), Counter(base_list)
-        if any(desired_c[e] < base_c[e] and desired_c[e] > 0 for e in base_c):
+        if effect_config is not None:
+            # Agent patch semantics: keep unmentioned overrides and do not turn
+            # server-generated auto pairs into permanent explicit effects.
+            entry.update(effect_config)
+        elif any(desired_c[e] < base_c[e] and desired_c[e] > 0 for e in base_c):
             entry["clearEffects"] = True
             if desired:
                 entry["effects"] = list(desired)
