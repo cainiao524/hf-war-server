@@ -20,6 +20,8 @@
 | 星球效果校验 | 未定义的 ID 只警告 | 任意整数 ID、重复、超过 32 条都可以写入快照；未登记、不出任务、缺配对、超过 32 条都只警告，不拦保存。`validate.py` 同样把这些当警告 |
 | 配置 | `effects` | 另有 `removeEffects`、`clearEffects`、`customEffects`、`officialAssignments`、`officialNews`、`configFirst`、`autoPairEffects`、`gweScope`、`assignments`、`news` |
 | 网页 | 无 | **`/admin` 网页自定义星球**（第 6 节）：搜索 273 颗星、改归属、增删效果、星图、预览快照、导入导出配置 |
+| AI 接口 | 只能自行对接网页后台 JSON | [OpenAPI 和 MCP 接入](docs/ai-api.md)：按名称查战局、预览单项或批量修改、按版本提交；可给 AI 独立的只读或编辑令牌 |
+| QQ 机器人 | 无接入示例 | [AstrBot QQ 群接入](docs/qq-bot.md)：群成员 @ 机器人查战局、星球、效果、已发布指令和新闻 |
 | 战役 | 敌方化时只补一条 `race 1`、`count 1` 的解放战役 | **照 CPV 的每星战役设置**（第 7 节）：标准解放 / 城市分区 / 防守，敌人阵营、任务数、防守来源/时长/强度，分区开关；战役和防守编号写进 `data/state.json` 保持不变；配对效果默认不自动补，需手动点「补上缺失的配对」或打开 `autoPairEffects` |
 
 为什么每次都发全部 315 条：根据 HellForge 源码注释（`PlanetModifiers.cs` 第 11 行），游戏大约 **每 15 分钟**才请求一次 GalacticWarEffects，Status 则是每分钟一次。这一点没有在游戏里实测过。所以中途加入的玩家必须从一开始就拿到全部定义。你观察到的「主机只改内存加效果 → 客机变种显示紫色问号并崩溃」也说明，客机是**按自己拉到的战况和定义去预加载变种资源**的。所以效果必须写进每个玩家都会拉的快照里，这正是本服务做的事。
@@ -54,6 +56,8 @@ campaigns.py               每星战役（照 CPV war-proxy 的 normalize_target
 customplanets.py           自创星球 / 覆盖地形与坐标（config customPlanets，第 7A 节）
 tests/                     测试：python3 -m unittest discover -s tests -v（和 CPV 原函数逐项对比）
 admin.py + admin/          网页后台（/admin，单页 HTML/JS/CSS，只用标准库）
+ai_api.py                  AI 工具和 OpenAPI（/admin/api/ai，由后台统一鉴权）
+tools/mcp_server.py        可选的本地 MCP stdio 客户端（不需要 pip）
 data/planet-names.json     273 颗星中英文名（英文 / 星区 / 地貌来自 HellForge，中文是社区译名，未经游戏本地化核实）
 docs/panel*.png            后台截图（深色、浅色、星图、手机、战役编辑）
 validate.py                快照校验（含「所有星球效果 ID 都有定义」、--expect-gwe 315）
@@ -179,13 +183,14 @@ python validate.py --url https://war.dxgx.de/v1/snapshot --expect-gwe 315
 # 本机：scp hf-war-server-full.zip ubuntu@140.245.88.249:/tmp/
 cd /tmp && rm -rf hfw-new && mkdir hfw-new && cd hfw-new && python3 -m zipfile -e /tmp/hf-war-server-full.zip . && cd hf-war-server
 sudo tar -C /opt -czf /opt/hf-war-server-before-upgrade-$(date -u +%Y%m%dT%H%M%SZ).tgz --exclude=hf-war-server/venv hf-war-server
-sudo install -o hfwar -g hfwar -m 644 server.py admin.py campaigns.py customplanets.py orders.py validate.py README_zh.md /opt/hf-war-server/
+sudo install -o hfwar -g hfwar -m 644 server.py admin.py ai_api.py campaigns.py customplanets.py orders.py validate.py README_zh.md /opt/hf-war-server/
 sudo install -d -o hfwar -g hfwar /opt/hf-war-server/config.examples && sudo install -o hfwar -g hfwar -m 644 config.examples/*.json /opt/hf-war-server/config.examples/
 sudo install -d -o hfwar -g hfwar /opt/hf-war-server/admin /opt/hf-war-server/docs /opt/hf-war-server/tests /opt/hf-war-server/tests/fixtures
 sudo install -o hfwar -g hfwar -m 644 admin/index.html admin/app.js admin/app.css /opt/hf-war-server/admin/
 sudo install -o hfwar -g hfwar -m 644 data/terrains.json /opt/hf-war-server/data/
 sudo install -d -o hfwar -g hfwar /opt/hf-war-server/tools && sudo install -o hfwar -g hfwar -m 644 tools/*.py /opt/hf-war-server/tools/
-sudo install -o hfwar -g hfwar -m 644 docs/*.png /opt/hf-war-server/docs/
+sudo install -o hfwar -g hfwar -m 644 docs/*.png docs/ai-api.md docs/qq-bot.md /opt/hf-war-server/docs/
+sudo install -d -o hfwar -g hfwar /opt/hf-war-server/examples && sudo install -o hfwar -g hfwar -m 644 examples/astrbot-qq-group.mcp.json /opt/hf-war-server/examples/
 sudo install -o hfwar -g hfwar -m 644 tests/*.py /opt/hf-war-server/tests/
 sudo install -o hfwar -g hfwar -m 644 tests/fixtures/*.json /opt/hf-war-server/tests/fixtures/
 cd /opt/hf-war-server && sudo -u hfwar ./venv/bin/python -m unittest discover -s tests   # 全部 OK 再重启（会跳过 1 个只在打包机上跑的对比）
@@ -264,6 +269,7 @@ HellForge 客户端常见上限是每星 **32** 条，本服务**不再截断**�
 **外观**：磨砂 / 通透两种玻璃质感（CSS `backdrop-filter` 模糊、半透明面板、柔和描边、大圆角），背景是本地用 canvas 生成的星空加星云（无外部 CDN 或图片，可关闭动画；系统开了「减少动态效果」时自动静止）。支持深色 / 浅色 / 跟随系统，7 个预设主题色加自定义取色，窄屏自动改为上下排列。外观偏好只存在浏览器 localStorage，不涉及令牌。风格参考了 StarrySky7D4/morrow 的玻璃外观描述（该项目是 AGPL-3.0，这里只参考观感，没有复制任何代码或素材）。
 
 **能做什么**
+- 四个页签都有「恢复本页默认」：列表移除所有星球的效果、归属、战役和城市分区覆盖；星图移除所有坐标与隐藏覆盖；指令清除自定义指令、新闻并恢复默认开关；自创星球移除自创新星、底图覆盖和新星关联的效果/战役配置。这里的默认是**当前底图没有本页自定义项时的状态**，不会重新装入随包的示例组合。点按钮先看数量和影响范围，确认后才备份、保存并热加载；期间战局已更新则拒绝旧预览。原有「撤销未保存」仍只管草稿。顶栏可单独恢复全局默认（官方底图 / 全部定义 / 关闭自动配对 / 敌方解放阵营），外观面板也可恢复本浏览器的默认外观。
 - 左栏：273 颗星的列表，可以按编号、中文名、英文名、星区搜索，也可以按阵营、已修改、有效果、有战役筛选。切到「星图」页签是按官方坐标画的散点图，颜色代表阵营，金边表示已修改，点一下就能选中那颗星。
 - 右栏：改**归属**（改成敌方且没有战役时，服务器会自动补一条标准解放战役）；**战役**一栏见第 7 节。**当前效果**用标签显示：虚线是底图原有的，金边是新加的，点 × 只移除这一条。计数在超过 32 条时变黄提示，但不会拦保存。
 - **配对效果**：13 对「标签 type40 + 出现 type71」（例如 1306 龙蟑 ↔ 1309）**默认不会自动补**。加其中一条时会黄字提醒缺另一条；需要时再点「补上缺失的配对」。顶栏「自动补配对效果」（`autoPairEffects`）打开后，生成快照才会按 CPV 规则补齐。1413 入侵舰队的配对是 1414，同样默认不自动加。
@@ -279,7 +285,7 @@ HellForge 客户端常见上限是每星 **32** 条，本服务**不再截断**�
 
 **安全**
 - 没有默认密码。只有设置了环境变量 `HF_WAR_ADMIN_TOKEN`（至少 16 个字符）或 `HF_WAR_ADMIN_TOKEN_SHA256`（令牌的 sha256 十六进制）时才会开启，否则 `/admin` 一律返回 404。令牌太短也不会开启。
-- 所有 `/admin/api/*` 都要带请求头 `X-Admin-Token`。网页只把令牌存在当前标签页的 sessionStorage 里，**不用 Cookie**，所以别的网站没法冒用你的登录（防 CSRF）。跨站来源的 `Origin` 也会直接拒绝。
+- 网页面板接口都要带请求头 `X-Admin-Token`。`/admin/api/ai/*` 另可使用独立的 `X-AI-Token`（只读或编辑，不能用于网页后台）。网页只把令牌存在当前标签页的 sessionStorage 里，**不用 Cookie**。跨站来源的 `Origin` 会直接拒绝。
 - 同一 IP 15 分钟内输错 10 次就锁 15 分钟（429），另外还有全局每 IP 每分钟 120 次的限制。只有经本机反向代理转发时才采信 `X-Forwarded-For`（取代理追加的最后一段）。
 - 页面带 CSP、`X-Frame-Options: DENY`、`no-referrer`；界面里的名称一律按纯文本渲染。
 - `/v1/snapshot`、`/health` 和任务上报接口仍然公开。服务只监听 127.0.0.1，必须走 HTTPS 反向代理，**不要用 http 公网直连后台**，否则令牌会明文传输。
@@ -291,9 +297,11 @@ HellForge 客户端常见上限是每星 **32** 条，本服务**不再截断**�
   }
   respond @admin_block 404
   ```
-- 一键关闭后台：删掉 `/etc/hf-war-server/admin.env` 里的令牌，再 `sudo systemctl restart hf-war-server`。
+- 关闭网页后台：移除管理员令牌并重启。独立 AI 密钥还能在 AI 路由使用；要一起关闭，移除所有管理员和 AI 令牌（含 SHA256 形式）并重启。
 
 本地试用：`set HF_WAR_ADMIN_TOKEN=换成至少16位的随机串`（PowerShell 用 `$env:HF_WAR_ADMIN_TOKEN="..."`），然后 `python server.py`，打开 `http://127.0.0.1:5093/admin`。
+
+AI 客户端不用开网页。用 `GET /admin/api/ai/openapi.json` 获取接口说明，或启动 `python tools/mcp_server.py` 使用 MCP。具体配置、令牌权限及「给一颗星添加效果」的完整示例见 [AI 接入指南](docs/ai-api.md)。
 
 ---
 

@@ -15,7 +15,8 @@ Environment=HF_WAR_DATA=/opt/hf-war-server/data
 Environment=HF_WAR_STATE=/opt/hf-war-server/data/state.json
 Environment=HF_WAR_LOG=/var/log/hf-war-server/war-server.log
 # Web admin (/admin): put HF_WAR_ADMIN_TOKEN=<32+ random chars> (or HF_WAR_ADMIN_TOKEN_SHA256=<hex>)
-# in this root-only file. Without it the admin panel stays off.
+# in this root-only file. Optional independent HF_WAR_AI_READ_TOKEN / HF_WAR_AI_WRITE_TOKEN
+# (or their _SHA256 digests) enable only /admin/api/ai/*, not the web admin.
 EnvironmentFile=-/etc/hf-war-server/admin.env
 ExecStart=/opt/hf-war-server/venv/bin/python /opt/hf-war-server/server.py
 Restart=on-failure

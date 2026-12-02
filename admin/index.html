@@ -34,6 +34,7 @@
       <button id="btnExport">导出配置</button>
       <label class="btn">导入配置<input id="fileImport" type="file" accept="application/json,.json" hidden></label>
       <button id="btnReload">刷新</button>
+      <button type="button" id="btnDefaultSettings" class="ghost" title="恢复官方底图、全部效果定义、默认配对和战役阵营规则">恢复默认设置</button>
       <button id="btnTheme" class="ghost" title="外观">外观</button>
       <button id="btnLogout" class="ghost">退出</button>
     </div>
@@ -41,6 +42,7 @@
   <main>
     <section class="left glass">
       <div class="tabs"><button data-tab="list" class="on">列表</button><button data-tab="map">星图</button><button data-tab="orders">指令</button><button data-tab="custom">自创星球</button></div>
+      <div class="page-default"><button type="button" id="btnPageDefaults" class="small danger" aria-describedby="defaultHint">恢复本页默认</button><span id="defaultHint" class="hint">星球归属、效果、战役和分区</span></div>
       <div id="planetFilters" class="filters">
         <input id="q" placeholder="搜索 编号 / 中文名 / 英文名 / 星区">
         <select id="fOwner"><option value="">全部阵营</option><option value="1">超级地球</option><option value="2">虫族</option><option value="3">机器人</option><option value="4">光能者</option></select>
@@ -271,6 +273,7 @@
     <div class="accents" id="accents"></div>
     <label class="row">自定义主题色 <input id="accentPick" type="color" value="#a78bfa"></label>
     <label class="row"><input id="starsOn" type="checkbox" checked> 星空背景（动画）</label>
+    <button id="btnResetLook" type="button" class="ghost small">恢复默认外观</button>
   </div>
   <div id="toast" class="toast hidden"></div>
   <dialog id="dlg"><div class="dlghead"><b id="dlgTitle"></b><button id="dlgClose" class="ghost">关闭</button></div><div id="dlgBody"></div></dialog>

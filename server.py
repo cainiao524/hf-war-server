@@ -473,12 +473,21 @@ class WarState:
                 LOG.info("Config loaded from %s (base %s).", self.config_path, body.get("base", DEFAULT_BASE))
         return changed
 
-    def build_snapshot(self) -> dict:
-        self.reload_config()
-        self._reload_official()
-        self._reload_definitions()
+    def refresh_sources(self) -> None:
         with self._lock:
+            self.reload_config()
+            self._reload_official()
+            self._reload_definitions()
+
+    def build_snapshot(self) -> dict:
+        with self._lock:
+            self.refresh_sources()
             return self._build_locked()
+
+    def preview_copy(self) -> WarState:
+        """Detached state for proposed changes; never reloads or persists live files."""
+        with self._lock:
+            return PreviewWarState(self)
 
     def _base_bodies(self, base: str) -> tuple[dict, dict, list, list, float]:
         if base == "official" and self.official is not None:
@@ -865,6 +874,29 @@ class WarState:
 
 
 # --- HTTP ---
+
+class PreviewWarState(WarState):
+    """An in-memory fork with a fixed clock for validating a proposed configuration."""
+
+    def __init__(self, source: WarState):
+        self.__dict__ = {k: copy.deepcopy(v) for k, v in vars(source).items() if k not in ("_lock", "tickets")}
+        self._lock = threading.RLock()
+        self.tickets = {}
+        self._preview_times = {base: WarState.war_time(self, base) for base in BASES}
+
+    def _save_state(self) -> None:
+        pass
+
+    def reload_config(self, force: bool = False) -> bool:
+        return False
+
+    def build_snapshot(self) -> dict:
+        with self._lock:
+            return self._build_locked()
+
+    def war_time(self, base: str | None = None) -> int:
+        return self._preview_times[base or self.base_name()]
+
 
 class RateLimiter:
     def __init__(self, per_minute: int = 120):

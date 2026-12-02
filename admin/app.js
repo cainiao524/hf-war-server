@@ -50,7 +50,8 @@ $("loginForm").addEventListener("submit", async (e) => {
   catch (err) { if (err.message !== "401") $("loginErr").textContent = err.message; }
 });
 
-async function load(keepSel) {
+async function load(keepSel, preservePlanetDraft = false) {
+  const keepPlanetDraft = preservePlanetDraft && draft && sel !== null && dirty();
   S = await api("GET", "/state");
   effById = new Map(S.effects.map((e) => [e.id, e]));
   $("status").textContent = `底图 ${S.base === "official" ? "官方当前" : "冻结"}${S.officialFetchedUtc ? "（官方抓取 " + fmtTime(S.officialFetchedUtc) + "）" : ""} · sequence ${S.sequence} · 战争秒 ${S.warTime} · 定义 ${S.effects.length} 条`;
@@ -62,7 +63,11 @@ async function load(keepSel) {
   $("oConfigFirst").checked = S.settings.configFirst === true;
   fillPickerFilters();
   if (!keepSel) { sel = null; draft = null; oSel = null; oDraft = null; }
-  else if (sel !== null) { const p = planet(sel); draft = p ? freshDraft(p) : null; }
+  else if (sel !== null) {
+    const p = planet(sel);
+    if (!p) { sel = null; draft = null; rDraft = null; }
+    else if (!keepPlanetDraft) draft = freshDraft(p);
+  }
   if (keepSel && oSel === "new" && oDraft) { /* keep unsaved new draft */ }
   else if (keepSel && oSel !== null && oDraft && oDirty() && oSel !== "new") { /* keep unsaved edit */ }
   else if (keepSel && oSel !== null && oSel !== "new") {
@@ -243,6 +248,7 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
   if (tab !== "orders" && b.dataset.tab === "orders" && draft && sel !== null && dirty() && !confirm("当前星球有未保存的修改，切换到指令页将留在未保存状态。继续？")) return;
   if (tab === "orders" && b.dataset.tab !== "orders" && oDraft && oDirty() && !confirm("当前指令有未保存的修改，切换页面将留在未保存状态。继续？")) return;
   tab = b.dataset.tab; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  $("defaultHint").textContent = DEFAULT_PAGES[tab].hint;
   $("list").classList.toggle("hidden", tab !== "list");
   $("map").classList.toggle("hidden", tab !== "map");
   $("planetFilters").classList.toggle("hidden", tab === "orders" || tab === "custom");
@@ -574,6 +580,66 @@ $("btnPreview").addEventListener("click", async () => {
   } catch (err) { if (err.message !== "401") toast(err.message, true); }
 });
 $("dlgClose").addEventListener("click", () => $("dlg").close());
+
+// Page defaults are based on the active war without that page's overrides,
+// not on an earlier save or the bundled example config.json.
+const DEFAULT_PAGES = {
+  list: { name: "星球列表", hint: "星球归属、效果、战役和分区", describe: a => `移除 ${a.planetEntries} 条星球配置和 ${a.indices.length} 颗星的自定义分区，恢复底图与自创星球自身的默认值。保留坐标、地形和指令。` },
+  map: { name: "星图", hint: "恢复默认坐标和隐藏状态", describe: a => `移除 ${a.indices.length} 颗星的坐标和隐藏覆盖。现有星回到底图坐标，自创新星回到默认原点；保留地形、分区和战役。` },
+  orders: { name: "指令", hint: "仅使用底图的指令和新闻", describe: a => `清除 ${a.assignments} 条自定义指令和 ${a.news} 条自定义新闻。恢复附带官方指令和新闻、自定义不优先。冻结底图本身没有官方指令或新闻。` },
+  custom: { name: "自创星球", hint: "移除新建星球和底图覆盖", describe: a => `移除 ${a.indices.length} 条自创或覆盖配置，其中 ${a.removedPlanets.length} 颗新星会从战局消失，并清除它们的 ${a.linkedPlanetEntries} 条效果或战役配置。原有星球恢复底图地形、坐标及分区，保留其列表页配置。指令不会一并删除。` },
+  settings: { name: "全局设置", hint: "", describe: a => `恢复官方底图、发送全部效果定义、关闭自动补配对、解放战役使用敌人阵营。将更改 ${Object.keys(a.settings).length} 项设置；保留所有星球和指令配置。` },
+};
+function hasDefaultDraft(scope) {
+  if (scope === "list") return (draft && dirty()) || rDirty() || $("eCustomId").value || $("rHash").value;
+  if (scope === "map") {
+    const p = sel !== null && planet(sel), pos = p && posOf(p);
+    return moves.size || (pos && ($("pX").value !== String(pos.x ?? "") || $("pY").value !== String(pos.y ?? "")));
+  }
+  if (scope === "orders") return oDraft && oDirty();
+  if (scope === "custom") return xDraft && xDirty();
+  return false;
+}
+async function showPageDefaults(scope) {
+  const page = DEFAULT_PAGES[scope], body = $("dlgBody"), dlg = $("dlg");
+  if (!page || dlg.open) return;
+  $("dlgTitle").textContent = `恢复${page.name}默认`;
+  body.replaceChildren(el("p", {}, "正在读取当前配置…")); dlg.showModal();
+  const marker = body.firstChild;
+  try {
+    const plan = await api("POST", "/page-defaults", { page: scope });
+    if (!dlg.open || body.firstChild !== marker) return;
+    const hasDraft = hasDefaultDraft(scope);
+    const apply = el("button", { type: "button", class: "danger", disabled: !plan.changed && !hasDraft }, "确认恢复默认");
+    const indices = [...new Set([...(plan.affected.planetIndices || []), ...(plan.affected.indices || [])])];
+    body.replaceChildren(el("p", {}, page.describe(plan.affected)),
+      ...(indices.length ? [el("p", { class: "hint" }, "涉及星球：" + indices.map(i => "#" + i).join("、"))] : []),
+      el("p", { class: "hint" }, plan.changed ? "确认后保存到服务器，保存前会备份。" : "服务器上的本页设置已经是默认值。"),
+      el("p", { class: "hint" }, hasDraft ? "本页对应的未保存草稿也将清除。" : ""), apply);
+    apply.addEventListener("click", async () => {
+      apply.disabled = true;
+      try {
+        const r = await api("POST", "/page-defaults", { page: scope, expectedRevision: plan.revision, apply: true });
+        if (scope === "list") { draft = null; rDraft = null; $("eCustomId").value = ""; $("rHash").value = ""; }
+        if (scope === "map") moves.clear();
+        if (scope === "orders") { oSel = null; oDraft = null; $("oNewsMsg").value = ""; }
+        if (scope === "custom") { xSel = null; xDraft = null; xOrig = null; rDraft = null; }
+        if (scope === "settings" && !rDirty()) rDraft = null;
+        // Rebuild the right-hand editor from the new baseline, but keep unrelated drafts.
+        await load(true, scope !== "list");
+        for (const i of moves.keys()) if (!planet(i)) moves.delete(i);
+        if (scope === "custom") { renderList(); renderMap(); }
+        dlg.close(); toast(`${page.name}已恢复默认${r.sequence ? "，sequence " + r.sequence : ""}`);
+      } catch (err) {
+        if (err.message !== "401") toast("恢复失败：" + err.message, true);
+        // A changed revision needs a new preview; never silently retry an old plan.
+        dlg.close();
+      }
+    });
+  } catch (err) { if (dlg.open && body.firstChild === marker) dlg.close(); if (err.message !== "401") toast(err.message, true); }
+}
+$("btnPageDefaults").addEventListener("click", () => showPageDefaults(tab));
+$("btnDefaultSettings").addEventListener("click", () => showPageDefaults("settings"));
 function download(name, text) {
   const a = el("a", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })), download: name });
   document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -609,7 +675,7 @@ function defaultTitle(kind, lang) { const m = kindMeta(kind); return lang === "e
 function freshOrder(kind) {
   const m = kindMeta(kind || "major");
   return {
-    _kind: m.id, _lang: "zh", _briefing: !!m.briefing, _news: true, _newsId: null,
+    _kind: m.id, _lang: "zh", _briefing: !!m.briefing, _news: true, _newsId: null, newsMessage: null,
     id32: null, title: m.title_zh, brief: "", taskDesc: "", hours: m.default_hours,
     flags: 0, medals: m.default_medals, tasks: [], startTime: S.orders.warTime,
     _flagsManual: false, _hoursManual: false, _medalsManual: false, _titleManual: false
@@ -624,6 +690,7 @@ function orderFrom(raw) {
     _kind: raw._kind || "major", _lang: raw._lang || (/[A-Z]{3,}/.test(s.overrideTitle || "") && !/[\u4e00-\u9fff]/.test(s.overrideTitle || "") ? "en" : "zh"),
     _briefing: raw._briefing !== false && raw._briefing !== undefined ? !!raw._briefing : !!kindMeta(raw._kind || "major").briefing,
     _news: raw._newsId != null, _newsId: raw._newsId || null,
+    newsMessage: (S.orders.news || []).find(n => n.id === raw._newsId)?.message ?? null,
     id32: raw.id32, title: s.overrideTitle || "", brief: s.overrideBrief || "", taskDesc: s.taskDescription || "",
     hours, flags: s.flags || 0, medals, tasks: (s.tasks || []).map(taskFromOfficial),
     startTime: raw.startTime, endsAt: raw.endsAt,
@@ -656,7 +723,9 @@ function oDirty() {
   if (oSel === "new") return true;
   const raw = orderById(oSel);
   if (!raw) return true;
-  return JSON.stringify(orderPayload(oDraft)) !== JSON.stringify(orderPayload(orderFrom(raw)));
+  const saved = orderFrom(raw);
+  return oDraft._news !== saved._news || (oDraft._news && oDraft.newsMessage !== saved.newsMessage)
+    || JSON.stringify(orderPayload(oDraft)) !== JSON.stringify(orderPayload(saved));
 }
 function orderPayload(d) {
   const out = {
@@ -744,12 +813,7 @@ function renderOrderEditor() {
   $("oBriefing").checked = d._briefing;
   $("oNews").checked = d._news;
   $("oNewsBox").classList.toggle("hidden", !d._news);
-  if (d._news) {
-    const existing = (S.orders.news || []).find((n) => n.id === d._newsId);
-    $("oNewsMsg").value = (existing && existing.message) ? existing.message : suggestedNews(d);
-  } else {
-    $("oNewsMsg").value = "";
-  }
+  $("oNewsMsg").value = d._news ? (d.newsMessage ?? suggestedNews(d)) : "";
   $("oHelp").textContent = KIND_HELP[d._kind] || "";
   $("oTaskCount").textContent = `${d.tasks.length} / ${(S.orders.maxTasks || 8)}`;
   const box = $("oTasks"); box.replaceChildren();
@@ -823,18 +887,18 @@ $("oLang").addEventListener("change", () => {
   if (!oDraft._titleManual || oDraft.title === (prevLang === "en" ? m.title_en : m.title_zh))
     oDraft.title = next === "en" ? m.title_en : m.title_zh;
   oDraft._lang = next;
-  if (oDraft._news) $("oNewsMsg").value = suggestedNews(oDraft);
   renderOrderEditor();
 });
 $("oTitle").addEventListener("input", (e) => { if (!oDraft) return; oDraft.title = e.target.value; oDraft._titleManual = true; });
 $("oHours").addEventListener("input", (e) => { if (!oDraft) return; oDraft.hours = Number(e.target.value); oDraft._hoursManual = true; oDraft.endsAt = undefined; });
-$("oBrief").addEventListener("input", (e) => { if (!oDraft) return; oDraft.brief = e.target.value; if (oDraft._news) $("oNewsMsg").value = suggestedNews(oDraft); });
+$("oBrief").addEventListener("input", (e) => { if (!oDraft) return; oDraft.brief = e.target.value; if (oDraft._news && oDraft.newsMessage === null) $("oNewsMsg").value = suggestedNews(oDraft); });
 $("oTaskDesc").addEventListener("input", (e) => { if (!oDraft) return; oDraft.taskDesc = e.target.value; });
 $("oMedals").addEventListener("input", (e) => { if (!oDraft) return; oDraft.medals = Number(e.target.value); oDraft._medalsManual = true; });
 $("oFlags").addEventListener("input", (e) => { if (!oDraft) return; oDraft.flags = Number(e.target.value); oDraft._flagsManual = true; });
 $("oId32").addEventListener("input", (e) => { if (!oDraft || (oSel !== "new" && oDraft.id32)) return; const n = Number(e.target.value); oDraft.id32 = n > 0 ? n : null; });
 $("oBriefing").addEventListener("change", (e) => { if (!oDraft) return; oDraft._briefing = e.target.checked; });
 $("oNews").addEventListener("change", (e) => { if (!oDraft) return; oDraft._news = e.target.checked; if (e.target.checked && !$("oNewsMsg").value) $("oNewsMsg").value = suggestedNews(oDraft); renderOrderEditor(); });
+$("oNewsMsg").addEventListener("input", e => { if (oDraft) oDraft.newsMessage = e.target.value; });
 
 $("btnUndoOrder").addEventListener("click", () => {
   if (oSel === "new") oDraft = freshOrder(oDraft ? oDraft._kind : "major");
@@ -864,7 +928,7 @@ $("btnSaveOrder").addEventListener("click", async () => {
   if (oDraft._news) {
     const nid = oDraft._newsId || nextNewsId(news);
     payload._newsId = nid;
-    const item = { id: nid, published: S.orders.warTime, type: 0, tagIds: [], message: $("oNewsMsg").value || suggestedNews(oDraft) };
+    const item = { id: nid, published: S.orders.warTime, type: 0, tagIds: [], message: oDraft.newsMessage ?? suggestedNews(oDraft) };
     const ix = news.findIndex((n) => n.id === nid);
     if (ix >= 0) news[ix] = item; else news.push(item);
   } else if (oDraft._newsId) {
@@ -897,7 +961,8 @@ $("oConfigFirst").addEventListener("change", (e) => saveSetting({ configFirst: e
 // ---------- appearance: theme / glass / accent (localStorage; not secret) ----------
 const ACCENTS = ["#a78bfa", "#60a5fa", "#34d399", "#f2c94c", "#fb7185", "#f97316", "#22d3ee"];
 const MOT = { accent: "#d2102b", ink: "#ffffff" };   // Ministry of Truth red/black style (default)
-const pref = Object.assign({ style: "mot", mode: "dark", glass: "frosted", accent: ACCENTS[0], stars: true },
+const DEFAULT_LOOK = { style: "mot", mode: "dark", glass: "frosted", accent: ACCENTS[0], stars: true };
+const pref = Object.assign({}, DEFAULT_LOOK,
   (() => { try { return JSON.parse(localStorage.getItem("hfwarLook") || "{}"); } catch (_) { return {}; } })());
 const mq = window.matchMedia("(prefers-color-scheme: light)");
 function inkFor(hex) { const n = parseInt(hex.slice(1), 16); const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; return l > 0.6 ? "#14121f" : "#ffffff"; }
@@ -916,6 +981,7 @@ function applyLook() {
   document.querySelectorAll("#segGlass button").forEach((b) => b.classList.toggle("on", b.dataset.v === pref.glass));
   document.querySelectorAll("#accents button").forEach((b) => b.classList.toggle("on", b.dataset.v === pref.accent));
   $("accentPick").value = pref.accent; $("starsOn").checked = pref.stars;
+  $("btnResetLook").disabled = Object.entries(DEFAULT_LOOK).every(([k,v]) => pref[k] === v);
   localStorage.setItem("hfwarLook", JSON.stringify(pref));
   stars.reset();
 }
@@ -925,6 +991,7 @@ document.querySelectorAll("#segMode button").forEach((b) => b.addEventListener("
 document.querySelectorAll("#segGlass button").forEach((b) => b.addEventListener("click", () => { pref.glass = b.dataset.v; applyLook(); }));
 $("accentPick").addEventListener("input", (e) => { pref.accent = e.target.value; applyLook(); });
 $("starsOn").addEventListener("change", (e) => { pref.stars = e.target.checked; applyLook(); });
+$("btnResetLook").addEventListener("click", () => { Object.assign(pref, DEFAULT_LOOK); applyLook(); toast("已恢复默认外观"); });
 const togglePanel = () => $("themePanel").classList.toggle("hidden");
 $("btnTheme").addEventListener("click", togglePanel); $("btnThemeLogin").addEventListener("click", togglePanel);
 $("themeClose").addEventListener("click", togglePanel);
