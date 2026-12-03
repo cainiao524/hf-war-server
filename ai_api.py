@@ -16,7 +16,7 @@ from typing import Any
 
 import orders
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 PREFIX = "/admin/api/ai"
 PLAN_TTL = 600
 MAX_PLANS = 128
