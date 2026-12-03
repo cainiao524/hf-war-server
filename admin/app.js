@@ -504,6 +504,11 @@ const eKey = (e) => e.sort ?? e.id * 10;
 function effectOrder(a, b) { const x = gKey(a), y = gKey(b); return x < y ? -1 : x > y ? 1 : eKey(a) - eKey(b); }
 const VARIANT_ALL = "敌人变种 ·*";
 function groupMatches(e, g) { return !g || (g.endsWith("*") ? e.group.startsWith(g.slice(0, -1)) : e.group === g); }
+function effectMatches(e, q) {
+  if (!q) return true;
+  if (/^\d+$/.test(q) && String(e.id).startsWith(q)) return true;
+  return [e.zh, e.en, e.community, e.group, e.aliases].join(" ").toLowerCase().includes(q);
+}
 function fillPickerFilters() {
   const g = $("eGroup"), t = $("eType"), gv = g.value, tv = t.value;
   const groups = [...new Set(S.effects.slice().sort(effectOrder).map((e) => e.group))];
@@ -521,8 +526,7 @@ function fillPickerFilters() {
 function renderPicker() {
   const box = $("picker"); box.replaceChildren();
   const q = $("eq").value.trim().toLowerCase(), g = $("eGroup").value, t = $("eType").value;
-  const rows = S.effects.filter((e) => groupMatches(e, g) && (!t || String(e.type) === t) &&
-    (!q || String(e.id) === q || String(e.id).startsWith(q) && /^\d+$/.test(q) || (e.zh + " " + e.en + " " + e.community + " " + e.group).toLowerCase().includes(q)))
+  const rows = S.effects.filter((e) => groupMatches(e, g) && (!t || String(e.type) === t) && effectMatches(e, q))
     .sort(effectOrder);
   const byGroup = new Map();
   for (const e of rows) { if (!byGroup.has(e.group)) byGroup.set(e.group, []); byGroup.get(e.group).push(e); }

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Look up effect IDs in the bundled catalogue (data/effects-catalog-zh.csv + data/official/galactic-war-effects.json).
 
-  python3 tools/effects.py 腐蚀            # name search (zh / en / community name)
+  python3 tools/effects.py 腐蚀            # name and alias search
   python3 tools/effects.py 1430 1431       # by id
   python3 tools/effects.py --type 40       # by effectType
   python3 tools/effects.py --planets       # only ids on a planet in the official base now
-Names: verified internal names / official news / community / CPV labels (see verification_v2 column); type/hash/values are official.
+See verification_v2 for display-name sources. Type, hashes and values come from the official data.
 """
 import argparse, csv, json, sys
 from pathlib import Path
@@ -32,7 +32,7 @@ def main():
     n = 0
     for eid in sorted(gwe):
         e, r = gwe[eid], names.get(eid, {})
-        text = " ".join([r.get("name_zh", ""), r.get("name_en", ""), r.get("community_name", "")])
+        text = " ".join(r.get(key, "") for key in ("name_zh", "name_en", "community_name", "aliases"))
         if a.type is not None and e["effectType"] != a.type:
             continue
         if a.planets and eid not in on:

@@ -341,7 +341,7 @@ class AgentAPI:
                     continue
                 partners = [b if a == e["id"] else a for a, b in state["pairs"] if e["id"] in (a, b)]
                 rows.append({**e, "pairedWith": partners})
-            ids, texts = ("id",), ("zh", "en", "community", "group", "race")
+            ids, texts = ("id",), ("zh", "en", "community", "aliases", "group", "race")
         elif name == "search_terrains":
             rows = [{**t, "hidden": True} for t in self.admin.terrains["hidden"]]
             rows.extend({**t, "planetIndex": i, "hidden": False} for i, t in self.admin.terrains["indexed"].items())

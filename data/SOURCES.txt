@@ -18,9 +18,11 @@ galactic-war-effects.json
   official file lacks (none on 2026-12-01).
 
 effects-catalog-zh.csv
-  Lookup table (id, effectType, zh/en names, live planets, verification notes).
+  Lookup table (id, effectType, zh/en names, search aliases, live planets, verification notes).
   effectType / hashes / valueTypes / values: official API, verified 2026-12-01.
-  Names: CPV mapping table + community sources, NOT verified against game localisation.
+  Names: game build 25480438 localization where matched, plus CPV and community labels.
+  Aliases include earlier panel names and verified game titles in Simplified Chinese, Traditional Chinese and English.
+  Effect 1271's reported location is from the community resource workbook, sheet 星球词条, cells A351:B351.
 
 The old effect-definitions.json (155 CPV-derived records) is removed: those records had
 zeroed description hashes and some wrong flags/nameHash (e.g. 1430 flags 1, nameHash 0),

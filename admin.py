@@ -151,6 +151,7 @@ def load_catalog(data_dir: Path, definitions: dict[int, dict]) -> list[dict]:
             "zh": r.get("name_zh") or f"效果 #{eid}",
             "en": r.get("name_en") or "",
             "community": r.get("community_name") or "",
+            "aliases": r.get("aliases") or "",
             "custom": eid >= 90000,
         })
     out.sort(key=lambda e: e["id"])

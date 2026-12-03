@@ -70,7 +70,7 @@ data/terrains.json         地形模板目录（hash 来自 host-ops catalog_dat
 data/official/             官方底图（随包附带 2026-12-01 10:01 UTC+8 的一份）+ 315 条定义
 data/war-data.json         HellForge 冻结战况（frozen 底图）
 data/galactic-war-effects.json   HellForge 自带 25 条（只在官方文件缺某 ID 时补位）
-data/effects-catalog-zh.csv      中英文名对照（名称来自 CPV / 社区，未经游戏本地化核实）
+data/effects-catalog-zh.csv      中英文名、查询别名和译名来源
 hf-war-server.service      systemd 服务（127.0.0.1:5093）
 hf-war-refresh.service/.timer    可选：每 30 分钟刷新官方底图
 Caddyfile                  仅供全新机器参考；funky 上请用第 4 节的「追加」片段
@@ -498,7 +498,7 @@ CPV（`war-proxy/addon.py`）能稳定出任务，是因为它除了加效果，
 未核实：
 - build 25480438 的游戏客户端解析 469 条、遇到不认识的 effectType 时会怎样。HellForge 自带战况只发过 25 条定义，这么大的列表还没人在这个版本上跑过。如果星图整份不更新，把 `gweScope` 改成 `used` 试试。
 - 旧版的「build 25480438 风险名单」（15 个 ID）已经去掉：服务器、面板和 `validate.py` 不再按这份名单打标记或警告。新加的 ID 第一次用时，仍建议主机和客机一起进一次任务确认没有紫色问号。
-- 效果中文名按优先级取：官方哈希破解出的内部名 > 官方新闻 > 社区 helldivers-2/json > CPV 对照表；每条的依据写在 `effects-catalog-zh.csv` 的 `verification_v2` 列。类型、哈希和数值是官方的。
+- 能确认对应条目的设施和环境词条优先用 Build 25480438 的游戏名称。共用标题的战备仍显示具体装备，游戏标题和旧名称可用于搜索。词条来源见 `effects-catalog-zh.csv` 的 `verification_v2` 列。类型、哈希和数值来自官方定义。
 
 ---
 

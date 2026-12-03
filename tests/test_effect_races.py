@@ -80,7 +80,14 @@ console.log(JSON.stringify([list.slice().sort(effectOrder).map((e) => e.id),
 
     def test_search_includes_group_and_no_cap(self):
         js = (ROOT / "admin" / "app.js").read_text(encoding="utf-8")
-        self.assertIn('e.community + " " + e.group', js)
+        src = js[js.index("function effectMatches("):js.index("function fillPickerFilters()")]
+        src += """
+const effect = {id: 1304, zh: "阿尔法哨站", en: "OUTPOST ALPHA", group: "工厂与设施",
+                community: "Alpha", aliases: "阿爾法哨站 | 阿尔法前哨站 | 120 毫米"};
+console.log(JSON.stringify(["阿尔法哨站", "阿尔法前哨站", "阿爾法哨站", "alpha", "工厂与设施", "130", "120", "999"]
+                           .map(q => effectMatches(effect, q))));"""
+        got = json.loads(subprocess.run(["node", "-e", src], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(got, [True, True, True, True, True, True, True, False])
         self.assertIsNone(re.search(r"rows\.slice\(0,", js))
 
 
