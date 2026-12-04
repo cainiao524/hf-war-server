@@ -199,6 +199,29 @@ class AgentHttp(Case):
         self.assertEqual(again["sequence"], saved["sequence"])
         self.assertEqual(len(list((self.data / "config-backups").glob("*.json"))), 1)
 
+    def test_preview_and_commit_recon_and_story_campaigns(self):
+        existing = next(c for c in self.w.build_snapshot()["status"]["campaigns"] if c["planetIndex"] == 211)
+        changes = [
+            self.change("update_planet", index=211, campaign={
+                "campaign": True, "campaign_type": 1, "campaign_count": existing["count"]}),
+            self.change("update_planet", index=170, campaign={
+                "campaign": True, "campaign_type": 2, "campaign_count": 21}),
+        ]
+        code, proposal = self.propose(*changes)
+        self.assertEqual(code, 200, proposal)
+        self.assertTrue(proposal["validation"]["ok"])
+        self.assertEqual(self.call("commit_changes", {"planId": proposal["planId"]})[0], 200)
+
+        _, snapshot = self.http("/v1/snapshot", token=None)
+        campaigns = {c["planetIndex"]: c for c in snapshot["status"]["campaigns"]}
+        self.assertEqual(campaigns[211]["type"], 1)
+        self.assertEqual(campaigns[211]["id"], existing["id"])
+        self.assertEqual(campaigns[170]["type"], 2)
+        self.assertEqual(campaigns[170]["count"], 21)
+        code, invalid = self.propose(self.change("update_planet", index=170, campaign={
+            "campaign": True, "campaign_type": 5}))
+        self.assertEqual(code, 400, invalid)
+
     def test_partial_planet_update_keeps_owner_campaign_and_effects(self):
         self.http("/admin/api/planet", {"index": 3, "owner": 2, "effects": [1306, 1309],
                                        "campaign": {"campaign": True, "campaign_race": 2, "campaign_count": 9}})

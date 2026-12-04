@@ -70,8 +70,29 @@ async function main() {
     await open(true); await commit(); cfg = await config(); assert.equal(cfg.base,'official'); assert.equal(cfg.gweScope,'all'); assert.equal(cfg.autoPairEffects,false);
     await page.locator('#btnTheme').click(); await page.locator('#segStyle [data-v=glass]').click();
     await page.locator('#btnResetLook').click(); assert.equal(await page.locator('html').getAttribute('data-style'),'mot');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await tab('list'); await page.locator('#q').fill('97'); await page.locator('#list .prow').first().click();
+    const campaignType = page.locator('#cType');
+    assert.deepEqual(await campaignType.locator('option').evaluateAll(options => options.map(o => o.value)), ['0', '1', '2', '3', '4']);
+    await page.locator('label:has(#cOn)').click();
+    for (const [type, label] of [[1, '侦察战役'], [2, '剧情战役']]) {
+      await campaignType.click();
+      await page.locator('.combo:not(.hidden)').getByRole('option', { name: label, exact: true }).click();
+      const response = page.waitForResponse(res => new URL(res.url()).pathname === '/admin/api/planet' && res.request().method() === 'POST');
+      await page.locator('#btnSave').click();
+      assert((await response).ok());
+      await page.waitForFunction(name => document.querySelector('#cLive').textContent.includes(name), label);
+      const snapshot = await (await fetch(new URL('/v1/snapshot', url))).json();
+      assert.equal(snapshot.status.campaigns.find(c => c.planetIndex === 97).type, type);
+      assert.equal(await campaignType.inputValue(), String(type));
+    }
+    await page.reload();
+    await page.locator('#app').waitFor({ state: 'visible' });
+    await page.locator('#q').fill('97'); await page.locator('#list .prow').first().click();
+    assert.equal(await campaignType.inputValue(), '2');
+    assert.match(await page.locator('#cLive').innerText(), /剧情战役/);
     assert.deepEqual(errors, []);
-    console.log('Chromium: multilingual name selection, search and persistence, defaults, draft preservation and local appearance verified.');
+    console.log('Chromium: name settings, defaults, draft preservation, local appearance, and campaign type edits verified.');
   } finally { await browser.close(); }
 }
 main().catch(e => { console.error(e); process.exitCode = 1; });

@@ -6,7 +6,6 @@ let S = null;            // /admin/api/state
 let effById = new Map(); // id -> effect
 let sel = null;          // selected planet index
 let draft = null;        // {owner, effects[], camp} unsaved edit of the selected planet
-const CTYPE = { 0: "标准解放", 3: "城市分区", 4: "防守" };
 let tab = "list";
 let oSel = null;       // selected assignment id32, or "new"
 let oDraft = null;     // unsaved order being edited
@@ -96,7 +95,7 @@ function displayName(names, fallback = "") {
 function pname(p) { return displayName(p.names, nameLanguage === "en" ? p.en : (p.zh || p.en)); }
 function term(key, fallback) { return displayName(S?.gameTerms?.[key], fallback); }
 function ownerName(id) { return term({1: "superEarth", 2: "terminids", 3: "automatons", 4: "illuminate"}[id], OWN[id] || ""); }
-function campaignName(id) { return term({0: "liberation", 3: "city", 4: "defense"}[id], CTYPE[id] || "类型 " + id); }
+function campaignName(id) { return term({0: "liberation", 3: "city", 4: "defense"}[id], S?.campaignTypes?.[id] || "类型 " + id); }
 function regionSizeName(id, fallback) { return term(["settlement", "town", "city", "megaCity"][id], fallback); }
 function effectName(e) {
   return displayName(e.names, nameLanguage === "en" ? (e.en || e.zh) : (e.zh || e.en));
@@ -109,6 +108,7 @@ function applyNameLanguage() {
     node.lang = S?.gameTerms?.[gameTerm]?.[nameLanguage] ? nameLanguage : "zh-CN";
   }
   if (!S) return;
+  $("cType").replaceChildren(...Object.keys(S.campaignTypes).map((id) => el("option", { value: id }, campaignName(id))));
   renderList(); renderMap(); renderEditor(); renderOrders(); renderCustom();
 }
 $("nameLanguage").addEventListener("change", (event) => {
@@ -337,9 +337,9 @@ function campChecks(p) {
     if (p.defense && !p.defenseState) out.push(["warn", "这颗星已有官方防守事件：保存后沿用它的时间，或改用其他星球"]);
   } else {
     if (c.type === 3 && !p.regionDefs && !p.regions.length) out.push(["warn", "这颗星没有原生分区定义，城市分区战会自动改成标准解放"]);
-    if (p.regionDefs && !c.init) out.push(["info", `这颗星有 ${p.regionDefs} 个官方城市定义：按 CPV 规则会自动初始化分区（归属=敌人阵营）。只能改状态，不能改位置或数量`]);
+    if ((c.type === 0 || c.type === 3) && p.regionDefs && !c.init) out.push(["info", `这颗星有 ${p.regionDefs} 个官方城市定义：按 CPV 规则会自动初始化分区（归属=敌人阵营）。只能改状态，不能改位置或数量`]);
     if (c.force) out.push(["info", "强制开放：归属会改成敌人阵营" + (c.race ? `（${OWN[c.race]}）` : "（自动推断，推断不出就用虫族）")]);
-    else if (draft.owner === 1) out.push(["warn", "归属还是超级地球：解放战役一般要把归属改成敌方，或勾选「强制开放」"]);
+    else if ((c.type === 0 || c.type === 3) && draft.owner === 1) out.push(["warn", "归属还是超级地球：解放战役一般要把归属改成敌方，或勾选「强制开放」"]);
   }
   const notes = p.campaignNotes || [];
   if ((c.init || c.open) && !p.regionDefs && !p.regions.length && !notes.some((n) => n.includes("分区"))) out.push(["warn", "这颗星没有分区，分区开关不起作用"]);

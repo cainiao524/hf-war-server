@@ -7,7 +7,7 @@ armory or item catalogues.
 
 Config (per planet entry in config.json, all optional; same names as CPV plan.json targets):
   campaign            bool   add / keep a campaign on this planet
-  campaign_type       int    0 = liberation (standard), 3 = region (city) campaign, 4 = defense
+  campaign_type       int    0 = liberation, 1 = recon, 2 = story, 3 = city region, 4 = defense
   campaign_race       int    2 Terminids / 3 Automatons / 4 Illuminate, 0 = infer like CPV
   campaign_count      int    1..1000, default 20
   defense_source      int    attacking planet (type 4), must be owned by campaign_race
@@ -32,7 +32,7 @@ EFFECT_PAIRS = ((1202, 1203), (1243, 1245), (1244, 1386), (1248, 1249), (1303, 1
 # Verified native bots_cyborgs presence (CPV). Only ORIGINAL server effects infer an enemy.
 NATIVE_ENEMY_EFFECTS = {1361: 3}
 ENEMY_RACES = (2, 3, 4)
-CAMPAIGN_TYPES = {0: "标准解放", 3: "城市分区", 4: "防守"}
+CAMPAIGN_TYPES = {0: "标准解放", 1: "侦察战役", 2: "剧情战役", 3: "城市分区", 4: "防守"}
 # Keys that switch a planet entry from the legacy "owner -> enemy adds a liberation" rule to the
 # CPV campaign model. campaign_count alone only sets the legacy campaign's count.
 CAMPAIGN_KEYS = ("campaign", "force_open", "campaign_type", "campaign_race", "defense_source",
@@ -109,7 +109,7 @@ def normalize_entry(raw: dict, base_owner: int | None = None) -> dict:
     campaign_race = raw.get("campaign_race", 0)
     if type(campaign_race) is not int or campaign_race not in (0, 1, 2, 3, 4):
         raise ValueError("作战敌人阵营无效")
-    if type(owner) is not int or owner not in range(5) or type(campaign_type) is not int or campaign_type not in range(5):
+    if type(owner) is not int or owner not in range(5) or type(campaign_type) is not int or campaign_type not in CAMPAIGN_TYPES:
         raise ValueError("阵营或战役类型无效")
     campaign = raw.get("campaign", False)
     if type(campaign) is not bool:

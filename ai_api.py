@@ -14,6 +14,7 @@ import secrets
 import time
 from typing import Any
 
+import campaigns as camp
 import orders
 
 VERSION = "1.0.1"
@@ -48,12 +49,12 @@ EFFECTS = array(integer(), description="效果 ID，顺序和重复保留；未�
 POSITION = obj({"x": {"type": "number", "minimum": -1, "maximum": 1},
                 "y": {"type": "number", "minimum": -1, "maximum": 1}}, ("x", "y"))
 CAMPAIGN = obj({
-    "campaign": {"type": "boolean", "enum": [True]}, "force_open": BOOL, "campaign_type": integer(enum=[0, 3, 4]),
+    "campaign": {"type": "boolean", "enum": [True]}, "force_open": BOOL, "campaign_type": integer(enum=list(camp.CAMPAIGN_TYPES)),
     "campaign_race": integer(enum=[0, 1, 2, 3, 4]), "campaign_count": integer(1, 1000),
     "defense_source": integer(0, 10000), "defense_hours": integer(1, 168),
     "defense_level": integer(1, 1000), "defense_count": integer(1, 1000),
     "initialize_regions": BOOL, "open_regions": BOOL,
-}, ("campaign",), description="设置 campaign:true 开启；0 解放、3 城市、4 防守。防守需要 owner:1 和有效的敌方来源星。传 null 清除战役设置。")
+}, ("campaign",), description="设置 campaign:true 开启；0 解放、1 侦察、2 剧情、3 城市分区、4 防守。防守需要 owner:1 和有效的敌方来源星。传 null 清除战役设置。")
 REGION = obj({
     "settingsHash": integer(1, 0xFFFFFFFF), "regionSize": integer(0, 3),
     "maxHealth": integer(1, 2**31 - 1), "flags": integer(0),
