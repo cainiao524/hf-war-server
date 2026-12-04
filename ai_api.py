@@ -17,7 +17,7 @@ from typing import Any
 import campaigns as camp
 import orders
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 PREFIX = "/admin/api/ai"
 PLAN_TTL = 600
 MAX_PLANS = 128
