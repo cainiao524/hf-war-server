@@ -27,13 +27,14 @@ class RegionChecks(unittest.TestCase):
     def run_checks(self, planet: dict, draft: list, catalog: list | None = None) -> list:
         js = (ROOT / "admin" / "app.js").read_text(encoding="utf-8")
         own = re.search(r"^const OWN = .*?;$", js, re.M).group(0)
-        src = "\n".join([own, "const SIZE_HP = { 0: 100000, 1: 200000, 2: 400000, 3: 600000 };",
+        resources = [(ROOT / "admin" / name).read_text(encoding="utf-8") for name in ("messages.js", "i18n.js")]
+        src = "\n".join([*resources, own, "function ownerName(id) { return OWN[id]; }", "const SIZE_HP = { 0: 100000, 1: 200000, 2: 400000, 3: 600000 };",
                          f"const S = {{ regionCatalog: {json.dumps(catalog or [])} }};",
                          f"let rDraft = {json.dumps(draft)};",
                          "function planet() { return null; } function pname() { return ''; }",
                          _func(js, "regionTpl"), _func(js, "rConfigured"), _func(js, "enemyRace"), _func(js, "rChecks"),
                          f"console.log(JSON.stringify(rChecks({json.dumps(planet)})));"])
-        out = subprocess.run(["node", "-e", src], capture_output=True, text=True, check=True).stdout
+        out = subprocess.run(["node", "-"], input=src, capture_output=True, encoding="utf-8", check=True).stdout
         return json.loads(out)
 
     def texts(self, checks: list, level: str) -> str:

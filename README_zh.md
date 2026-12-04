@@ -187,7 +187,7 @@ sudo tar -C /opt -czf /opt/hf-war-server-before-upgrade-$(date -u +%Y%m%dT%H%M%S
 sudo install -o hfwar -g hfwar -m 644 server.py admin.py ai_api.py campaigns.py customplanets.py orders.py validate.py README_zh.md /opt/hf-war-server/
 sudo install -d -o hfwar -g hfwar /opt/hf-war-server/config.examples && sudo install -o hfwar -g hfwar -m 644 config.examples/*.json /opt/hf-war-server/config.examples/
 sudo install -d -o hfwar -g hfwar /opt/hf-war-server/admin /opt/hf-war-server/docs /opt/hf-war-server/tests /opt/hf-war-server/tests/fixtures
-sudo install -o hfwar -g hfwar -m 644 admin/index.html admin/app.js admin/app.css /opt/hf-war-server/admin/
+sudo install -o hfwar -g hfwar -m 644 admin/index.html admin/app.js admin/i18n.js admin/messages.js admin/app.css /opt/hf-war-server/admin/
 sudo install -o hfwar -g hfwar -m 644 data/terrains.json data/game-names.json /opt/hf-war-server/data/
 sudo install -d -o hfwar -g hfwar /opt/hf-war-server/tools && sudo install -o hfwar -g hfwar -m 644 tools/*.py /opt/hf-war-server/tools/
 sudo install -o hfwar -g hfwar -m 644 docs/*.png docs/ai-api.md docs/qq-bot.md /opt/hf-war-server/docs/
@@ -259,7 +259,7 @@ HellForge 客户端常见上限是每星 **32** 条，本服务**不再截断**�
 
 ## 6. 网页自定义星球（/admin）
 
-「名稱語言 / Name language」可切换星球、星区、城市、地形、词条和常见战况术语。搜索支持简中、繁中、英文和原有名称。没有匹配到游戏原文的条目沿用目录名称。管理按钮和操作提示继续使用简体中文。
+在「外观 → 界面语言」切换简体中文、繁體中文或英文。登录页、导航、表单、操作提示和游戏名称会一起切换，浏览器会记住选择。星球和词条仍可按简中、繁中、英文或旧名称搜索。缺少译名的资料沿用目录名称，自填指令和备注按原文显示。
 
 ![后台：深色磨砂](docs/panel.png)
 ![后台：浅色](docs/panel-light.png)

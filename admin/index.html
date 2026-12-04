@@ -43,13 +43,6 @@
     <section class="left glass">
       <div class="tabs"><button data-tab="list" class="on">列表</button><button data-tab="map">星图</button><button data-tab="orders">指令</button><button data-tab="custom">自创星球</button></div>
       <div class="page-default"><button type="button" id="btnPageDefaults" class="small danger" aria-describedby="defaultHint">恢复本页默认</button><span id="defaultHint" class="hint">星球归属、效果、战役和分区</span></div>
-      <label class="filters">名稱語言 / Name language
-        <select id="nameLanguage">
-          <option value="zh-CN">简体中文</option>
-          <option value="zh-TW">繁體中文</option>
-          <option value="en">English</option>
-        </select>
-      </label>
       <div id="planetFilters" class="filters">
         <input id="q" placeholder="搜索 ID / 简中 / 繁中 / English / 星区">
         <select id="fOwner"><option value="">全部阵营</option><option value="1" data-game-term="superEarth" data-game-fallback="超级地球">超级地球</option><option value="2" data-game-term="terminids" data-game-fallback="虫族">虫族</option><option value="3" data-game-term="automatons" data-game-fallback="机器人">机器人</option><option value="4" data-game-term="illuminate" data-game-fallback="光能者">光能者</option></select>
@@ -271,8 +264,18 @@
       </div>
     </section>
   </main>
-  <div id="themePanel" class="glass pop hidden">
-    <div class="pophead"><b>外观</b><button id="themeClose" class="ghost">×</button></div>
+  <div id="toast" class="toast hidden"></div>
+  <dialog id="dlg"><div class="dlghead"><b id="dlgTitle"></b><button id="dlgClose" class="ghost">关闭</button></div><div id="dlgBody"></div></dialog>
+</div>
+  <div id="themePanel" class="glass pop hidden" aria-labelledby="themePanelTitle">
+    <div class="pophead"><b id="themePanelTitle">外观</b><button id="themeClose" class="ghost" aria-label="关闭外观设置">×</button></div>
+    <label class="row language-setting">界面语言
+      <select id="interfaceLanguage">
+        <option value="zh-CN">简体中文</option>
+        <option value="zh-TW">繁體中文</option>
+        <option value="en">English</option>
+      </select>
+    </label>
     <div class="seg" id="segStyle"><button data-v="mot">真理部（红黑）</button><button data-v="glass">玻璃</button></div>
     <p class="hint motnote">真理部风格固定为红黑配色；下面的明暗、质感和主题色只在「玻璃」风格下生效。</p>
     <div class="seg" id="segMode"><button data-v="dark">深色</button><button data-v="light">浅色</button><button data-v="auto">跟随系统</button></div>
@@ -282,9 +285,8 @@
     <label class="row"><input id="starsOn" type="checkbox" checked> 星空背景（动画）</label>
     <button id="btnResetLook" type="button" class="ghost small">恢复默认外观</button>
   </div>
-  <div id="toast" class="toast hidden"></div>
-  <dialog id="dlg"><div class="dlghead"><b id="dlgTitle"></b><button id="dlgClose" class="ghost">关闭</button></div><div id="dlgBody"></div></dialog>
-</div>
+<script src="/admin/messages.js"></script>
+<script src="/admin/i18n.js"></script>
 <script src="/admin/app.js"></script>
 </body>
 </html>

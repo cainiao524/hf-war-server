@@ -13,14 +13,6 @@ const moves = new Map(); // planet index -> {x, y}: unsaved map positions
 let xSel = null;         // selected customPlanets index, or "new"
 let xDraft = null;       // unsaved custom planet entry
 let xOrig = null;        // JSON of the entry as loaded (dirty check)
-const NAME_LANGUAGES = ["zh-CN", "zh-TW", "en"];
-let nameLanguage = "zh-CN";
-try {
-  const saved = localStorage.getItem("hfwarNameLanguage");
-  if (NAME_LANGUAGES.includes(saved)) nameLanguage = saved;
-} catch (_) { /* Storage can be unavailable. */ }
-
-
 function el(tag, attrs, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -37,35 +29,46 @@ function token() { return sessionStorage.getItem("hfwarToken") || ""; }
 async function api(method, path, body) {
   const opt = { method, headers: { "X-Admin-Token": token() }, cache: "no-store", credentials: "omit" };
   if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
-  const r = await fetch("/admin/api" + path, opt);
+  let r;
+  try { r = await fetch("/admin/api" + path, opt); }
+  catch (error) { throw new Error("后台连接失败", { cause: error }); }
   let data = null; try { data = await r.json(); } catch (_) { /* empty */ }
   if (r.status === 401) { logout("令牌无效，请重新登录"); throw new Error("401"); }
   if (!r.ok) throw new Error((data && data.error) || ("HTTP " + r.status));
+  if (data === null) throw new Error("无法验证服务器响应");
   return data;
 }
 
-function logout(msg) { sessionStorage.removeItem("hfwarToken"); $("app").classList.add("hidden"); $("login").classList.remove("hidden"); $("loginErr").textContent = msg || ""; }
+let loginError = "";
+function showLoginError(message) {
+  loginError = message || "";
+  $("loginErr").textContent = localizedServerMessage(loginError);
+}
+function logout(message) {
+  sessionStorage.removeItem("hfwarToken");
+  $("app").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  showLoginError(message);
+}
 
 $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   sessionStorage.setItem("hfwarToken", $("tokenInput").value);
   $("tokenInput").value = "";
-  try { await load(); $("login").classList.add("hidden"); $("app").classList.remove("hidden"); }
-  catch (err) { if (err.message !== "401") $("loginErr").textContent = err.message; }
+  try { await load(); showLoginError(""); $("login").classList.add("hidden"); $("app").classList.remove("hidden"); }
+  catch (err) { if (err.message !== "401") showLoginError(err.message); }
 });
 
 async function load(keepSel, preservePlanetDraft = false) {
   const keepPlanetDraft = preservePlanetDraft && draft && sel !== null && dirty();
   S = await api("GET", "/state");
   effById = new Map(S.effects.map((e) => [e.id, e]));
-  $("status").textContent = `底图 ${S.base === "official" ? "官方当前" : "冻结"}${S.officialFetchedUtc ? "（官方抓取 " + fmtTime(S.officialFetchedUtc) + "）" : ""} · sequence ${S.sequence} · 战争秒 ${S.warTime} · 定义 ${S.effects.length} 条`;
   $("setBase").value = S.configBase; $("setScope").value = S.settings.gweScope;
   $("setAutoPair").checked = S.settings.autoPairEffects === true;
   $("effTotal").textContent = S.effects.length;
   $("oOfficialAsg").checked = S.settings.officialAssignments !== false;
   $("oOfficialNews").checked = S.settings.officialNews !== false;
   $("oConfigFirst").checked = S.settings.configFirst === true;
-  fillPickerFilters();
   if (!keepSel) { sel = null; draft = null; oSel = null; oDraft = null; }
   else if (sel !== null) {
     const p = planet(sel);
@@ -84,39 +87,46 @@ async function load(keepSel, preservePlanetDraft = false) {
     xDraft = found ? JSON.parse(JSON.stringify(found)) : null; xOrig = found ? JSON.stringify(found) : null;
     if (!xDraft) xSel = null;
   } else if (!keepSel) { xSel = null; xDraft = null; xOrig = null; }
-  applyNameLanguage();
+  applyInterfaceLanguage();
 }
-function fmtTime(iso) { try { return new Date(iso).toLocaleString("zh-CN", { hour12: false }) + "（本机时区）"; } catch (_) { return iso; } }
+function fmtTime(iso) { try { return new Date(iso).toLocaleString(interfaceLanguage, { hour12: false }) + uiText("（本机时区）"); } catch (_) { return iso; } }
 function planet(i) { return S.planets.find((p) => p.index === i); }
 function modified(p) { return p.configured; }
 function displayName(names, fallback = "") {
-  return names?.[nameLanguage] || fallback;
+  return names?.[interfaceLanguage] || fallback;
 }
-function pname(p) { return displayName(p.names, nameLanguage === "en" ? p.en : (p.zh || p.en)); }
-function term(key, fallback) { return displayName(S?.gameTerms?.[key], fallback); }
+function pname(p) { return displayName(p.names, interfaceLanguage === "en" ? p.en : (p.zh || p.en)); }
+function term(key, fallback) { return displayName(S?.gameTerms?.[key], uiText(fallback)); }
 function ownerName(id) { return term({1: "superEarth", 2: "terminids", 3: "automatons", 4: "illuminate"}[id], OWN[id] || ""); }
-function campaignName(id) { return term({0: "liberation", 3: "city", 4: "defense"}[id], S?.campaignTypes?.[id] || "类型 " + id); }
+function campaignName(id) { return term({0: "liberation", 3: "city", 4: "defense"}[id], S?.campaignTypes?.[id] || uiText("类型 ") + id); }
 function regionSizeName(id, fallback) { return term(["settlement", "town", "city", "megaCity"][id], fallback); }
 function effectName(e) {
-  return displayName(e.names, nameLanguage === "en" ? (e.en || e.zh) : (e.zh || e.en));
+  return localizedServerMessage(displayName(e.names, interfaceLanguage === "en" ? (e.en || e.zh) : (e.zh || e.en)));
 }
-function applyNameLanguage() {
-  $("nameLanguage").value = nameLanguage;
+function applyInterfaceLanguage() {
+  $("interfaceLanguage").value = interfaceLanguage;
+  localizePageLabels();
+  showLoginError(loginError);
   for (const node of document.querySelectorAll("[data-game-term]")) {
-    const {gameTerm, gameFallback} = node.dataset;
+    const { gameTerm, gameFallback } = node.dataset;
     node.textContent = term(gameTerm, gameFallback);
-    node.lang = S?.gameTerms?.[gameTerm]?.[nameLanguage] ? nameLanguage : "zh-CN";
   }
   if (!S) return;
+  const base = S.base === "official" ? uiText("官方当前") : uiText("冻结");
+  const fetched = S.officialFetchedUtc ? uiText`（官方抓取 ${fmtTime(S.officialFetchedUtc)}）` : "";
+  $("status").textContent = uiText`底图 ${base}${fetched} · sequence ${S.sequence} · 战争秒 ${S.warTime} · 定义 ${S.effects.length} 条`;
+  $("defaultHint").textContent = uiText(DEFAULT_PAGES[tab].hint);
   $("cType").replaceChildren(...Object.keys(S.campaignTypes).map((id) => el("option", { value: id }, campaignName(id))));
+  fillPickerFilters();
   renderList(); renderMap(); renderEditor(); renderOrders(); renderCustom();
 }
-$("nameLanguage").addEventListener("change", (event) => {
-  nameLanguage = event.target.value;
-  try { localStorage.setItem("hfwarNameLanguage", nameLanguage); } catch (_) { /* Optional preference. */ }
-  applyNameLanguage();
+$("interfaceLanguage").addEventListener("change", (event) => {
+  const coordinates = ["pX", "pY"].map((id) => [$(id), $(id).value]);
+  setInterfaceLanguage(event.target.value);
+  $("toast").classList.add("hidden");
+  applyInterfaceLanguage();
+  for (const [field, value] of coordinates) field.value = value;
 });
-$("nameLanguage").value = nameLanguage;
 
 // ---------- list ----------
 function filtered() {
@@ -127,8 +137,8 @@ function filtered() {
     if ($("fEff").checked && !p.effects.length) return false;
     if ($("fCamp").checked && !p.campaign) return false;
     if (!q) return true;
-    if (q === "原点" || q === "origin") return p.atOrigin;
-    if (q === "自创" || q === "custom") return !!p.custom;
+    if (["原点", "原點", "origin"].includes(q)) return p.atOrigin;
+    if (["自创", "自創", "自訂", "custom"].includes(q)) return !!p.custom;
     return String(p.index) === q || [p.zh, p.en, p.sector, ...Object.values(p.names || {}), ...Object.values(p.sectorNames || {})]
       .some((name) => name.toLowerCase().includes(q));
   });
@@ -138,13 +148,13 @@ function renderList() {
   for (const p of filtered()) {
     box.append(el("div", { class: "prow" + (p.index === sel ? " sel" : "") + (modified(p) ? " mod" : ""), onclick: () => pick(p.index) },
       el("span", { class: "idx" }, "#" + p.index),
-      el("span", { class: "pn" }, pname(p), el("small", {}, nameLanguage !== "en" && pname(p).toLowerCase() !== p.en.toLowerCase() ? p.en : ""),
+      el("span", { class: "pn" }, pname(p), el("small", {}, interfaceLanguage !== "en" && pname(p).toLowerCase() !== p.en.toLowerCase() ? p.en : ""),
         p.campaign ? el("span", { class: "cbadge t" + p.campaignType, title: campTitle(p) }, campaignName(p.campaignType)) : null,
-        p.custom ? el("span", { class: "kbadge", title: "config customPlanets" }, p.custom.mode === "override" ? "覆盖" : "自创") : null,
-        p.atOrigin ? el("span", { class: "kbadge inferred", title: "坐标 (0,0)，星图上和超级地球重叠" }, "原点") : null,
-        moves.has(p.index) ? el("span", { class: "kbadge inferred" }, "坐标未保存") : null),
+        p.custom ? el("span", { class: "kbadge", title: "config customPlanets" }, p.custom.mode === "override" ? uiText("覆盖") : uiText("自创")) : null,
+        p.atOrigin ? el("span", { class: "kbadge inferred", title: uiText("坐标 (0,0)，星图上和超级地球重叠") }, uiText("原点")) : null,
+        moves.has(p.index) ? el("span", { class: "kbadge inferred" }, uiText("坐标未保存")) : null),
       el("span", { class: "own o" + p.owner }, ownerName(p.owner) || p.owner),
-      el("span", { class: "ec" }, p.effects.length ? p.effects.length + " 效果" : "")));
+      el("span", { class: "ec" }, p.effects.length ? p.effects.length + uiText(" 效果") : "")));
   }
 }
 for (const id of ["q", "fOwner", "fMod", "fEff", "fCamp"]) $(id).addEventListener("input", () => { renderList(); renderMap(); });
@@ -209,7 +219,7 @@ function renderMap() {
     });
     c.addEventListener("click", () => { if (!dragging || !dragging.moved) pick(p.index); });
     const t = document.createElementNS(NS, "title");
-    t.textContent = `#${p.index} ${pname(p)} · ${ownerName(p.owner)} · ${p.effects.length} 效果 · (${pos.x}, ${pos.y})` + (atOrigin ? " · 实际坐标在原点 (0,0)，这里为了看得见画在旁边" : "") + (moves.has(p.index) ? " · 未保存的新位置" : "");
+    t.textContent = uiText`#${p.index} ${pname(p)} · ${ownerName(p.owner)} · ${p.effects.length} 效果 · (${pos.x}, ${pos.y})` + (atOrigin ? uiText(" · 实际坐标在原点 (0,0)，这里为了看得见画在旁边") : "") + (moves.has(p.index) ? uiText(" · 未保存的新位置") : "");
     c.append(t); svg.append(c);
   }
   renderPosBar();
@@ -235,10 +245,10 @@ $("svg").addEventListener("pointercancel", endDrag);
 $("mDrag").addEventListener("change", renderMap);
 function renderPosBar() {
   const n = moves.size;
-  $("mPending").textContent = n ? `未保存的位置改动 ${n} 颗：` + [...moves.keys()].map((i) => "#" + i).join(" ") : "坐标没有未保存的改动";
+  $("mPending").textContent = n ? uiText`未保存的位置改动 ${n} 颗：` + [...moves.keys()].map((i) => "#" + i).join(" ") : uiText("坐标没有未保存的改动");
   $("btnSavePos").disabled = !n; $("btnRevertPos").disabled = !n;
   const warns = [];
-  for (const [i, pos] of moves) { const o = overlapsOf(i, pos); if (o.length) warns.push(`#${i} 和 ${o.map((q) => "#" + q.index).join("、")} 重叠`); }
+  for (const [i, pos] of moves) { const o = overlapsOf(i, pos); if (o.length) warns.push(uiText`#${i} 和 ${o.map((q) => "#" + q.index).join("、")} 重叠`); }
   $("mWarn").textContent = warns.join("；");
 }
 async function savePositions() {
@@ -246,9 +256,9 @@ async function savePositions() {
   const positions = [...moves].map(([index, p]) => ({ index, x: p.x, y: p.y }));
   try {
     const r = await api("POST", "/positions", { positions });
-    moves.clear(); toast(`已保存 ${positions.length} 颗星的坐标，sequence ${r.sequence}。游戏约 1 分钟内拉到（是否立即重画星图未经实测）。`);
+    moves.clear(); toast(uiText`已保存 ${positions.length} 颗星的坐标，sequence ${r.sequence}。游戏约 1 分钟内拉到（是否立即重画星图未经实测）。`);
     await load(true);
-  } catch (err) { if (err.message !== "401") toast("保存坐标失败：" + err.message, true); }
+  } catch (err) { if (err.message !== "401") toast(uiText("保存坐标失败：") + localizedServerMessage(err.message), true); }
 }
 function revertPositions() { moves.clear(); renderMap(); renderPosBox(); }
 $("btnSavePos").addEventListener("click", savePositions);
@@ -259,28 +269,28 @@ function renderPosBox() {
   const pos = posOf(p);
   $("pX").value = pos.x; $("pY").value = pos.y;
   const parts = [];
-  if (moves.has(p.index)) parts.push(`未保存：原 (${p.x}, ${p.y}) → 新 (${pos.x}, ${pos.y})`);
-  else parts.push(`当前 (${p.x}, ${p.y})`);
-  if (p.atOrigin && !moves.has(p.index)) parts.push("在原点，和超级地球重叠，星图上看不见");
-  if (p.custom && p.custom.position) parts.push("坐标来自自创星球设置");
+  if (moves.has(p.index)) parts.push(uiText`未保存：原 (${p.x}, ${p.y}) → 新 (${pos.x}, ${pos.y})`);
+  else parts.push(uiText`当前 (${p.x}, ${p.y})`);
+  if (p.atOrigin && !moves.has(p.index)) parts.push(uiText("在原点，和超级地球重叠，星图上看不见"));
+  if (p.custom && p.custom.position) parts.push(uiText("坐标来自自创星球设置"));
   $("pPosState").textContent = parts.join(" · ");
   const o = overlapsOf(p.index, pos);
-  $("pPosWarn").textContent = o.length ? "⚠ 和 " + o.map((q) => `#${q.index} ${pname(q)}`).join("、") + " 重叠（距离 < " + OVERLAP + "）" : "";
+  $("pPosWarn").textContent = o.length ? uiText("⚠ 和 ") + o.map((q) => `#${q.index} ${pname(q)}`).join("、") + uiText(" 重叠（距离 < ") + OVERLAP + "）" : "";
   $("btnPosSave").disabled = !moves.size; $("btnPosRevert").disabled = !moves.has(p.index);
 }
 $("btnPosApply").addEventListener("click", () => {
   const x = Number($("pX").value), y = Number($("pY").value);
-  if (!Number.isFinite(x) || !Number.isFinite(y)) { toast("坐标要填数字", true); return; }
+  if (!Number.isFinite(x) || !Number.isFinite(y)) { toast(uiText("坐标要填数字"), true); return; }
   moves.set(sel, { x: snapPos(clampPos(x)), y: snapPos(clampPos(y)) }); renderMap(); renderPosBox();
 });
 $("btnPosOrigin").addEventListener("click", () => { moves.set(sel, { x: 0, y: 0 }); renderMap(); renderPosBox(); });
 $("btnPosSave").addEventListener("click", savePositions);
 $("btnPosRevert").addEventListener("click", () => { moves.delete(sel); renderMap(); renderPosBox(); });
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
-  if (tab !== "orders" && b.dataset.tab === "orders" && draft && sel !== null && dirty() && !confirm("当前星球有未保存的修改，切换到指令页将留在未保存状态。继续？")) return;
-  if (tab === "orders" && b.dataset.tab !== "orders" && oDraft && oDirty() && !confirm("当前指令有未保存的修改，切换页面将留在未保存状态。继续？")) return;
+  if (tab !== "orders" && b.dataset.tab === "orders" && draft && sel !== null && dirty() && !confirm(uiText("当前星球有未保存的修改，切换到指令页将留在未保存状态。继续？"))) return;
+  if (tab === "orders" && b.dataset.tab !== "orders" && oDraft && oDirty() && !confirm(uiText("当前指令有未保存的修改，切换页面将留在未保存状态。继续？"))) return;
   tab = b.dataset.tab; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
-  $("defaultHint").textContent = DEFAULT_PAGES[tab].hint;
+  $("defaultHint").textContent = uiText(DEFAULT_PAGES[tab].hint);
   $("list").classList.toggle("hidden", tab !== "list");
   $("map").classList.toggle("hidden", tab !== "map");
   $("planetFilters").classList.toggle("hidden", tab === "orders" || tab === "custom");
@@ -294,7 +304,7 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
 
 // ---------- editor ----------
 function pick(i) {
-  if (((draft && sel !== null && dirty()) || (rDirty() && rSel !== i)) && !confirm("当前星球有未保存的修改，放弃？")) return;
+  if (((draft && sel !== null && dirty()) || (rDirty() && rSel !== i)) && !confirm(uiText("当前星球有未保存的修改，放弃？"))) return;
   if (rSel !== i) rDraft = null;
   sel = i; const p = planet(i); draft = freshDraft(p);
   renderList(); renderMap(); renderEditor();
@@ -312,38 +322,38 @@ function campFrom(p) {
 }
 function freshDraft(p) { return { owner: p.owner, effects: [...p.effects], camp: campFrom(p) }; }
 function campTitle(p) {
-  return p.campaigns.map((c) => `${campaignName(c.type)} · 阵营 ${ownerName(c.race) || c.race} · ${c.count} 任务 · id ${c.id}`).join("\n");
+  return p.campaigns.map((c) => uiText`${campaignName(c.type)} · 阵营 ${ownerName(c.race) || c.race} · ${c.count} 任务 · id ${c.id}`).join("\n");
 }
-function fmtLeft(sec) { const h = sec / 3600; return h >= 1 ? h.toFixed(1) + " 小时" : Math.round(sec / 60) + " 分钟"; }
+function fmtLeft(sec) { const h = sec / 3600; return h >= 1 ? h.toFixed(1) + uiText(" 小时") : Math.round(sec / 60) + uiText(" 分钟"); }
 function intIn(v, lo, hi) { return Number.isInteger(v) && v >= lo && v <= hi; }
 function campChecks(p) {
   // Same rules as CPV normalize_targets / apply_defense (server checks again on save).
   const c = draft.camp, out = [];
   if (!c.on) {
-    if ([2, 3, 4].includes(draft.owner) && !p.campaigns.length) out.push(["info", `归属是${OWN[draft.owner]}：保存后服务器自动加一条标准解放战役（阵营${OWN[draft.owner]}，任务数 20）。`]);
+    if ([2, 3, 4].includes(draft.owner) && !p.campaigns.length) out.push(["info", uiText`归属是${ownerName(draft.owner)}：保存后服务器自动加一条标准解放战役（阵营${ownerName(draft.owner)}，任务数 20）。`]);
     return out;
   }
-  if (!intIn(c.count, 1, 1000)) out.push(["err", "任务数要在 1 到 1000 之间"]);
-  if (c.init && ![2, 3, 4].includes(c.race)) out.push(["err", "初始化分区需要明确选择作战敌人（不能是自动推断）"]);
+  if (!intIn(c.count, 1, 1000)) out.push(["err", uiText("任务数要在 1 到 1000 之间")]);
+  if (c.init && ![2, 3, 4].includes(c.race)) out.push(["err", uiText("初始化分区需要明确选择作战敌人（不能是自动推断）")]);
   if (c.type === 4) {
-    if (draft.owner !== 1) out.push(["err", "防守战役需要超级地球归属：把「归属」改回超级地球"]);
-    if (![2, 3, 4].includes(c.race)) out.push(["err", "防守战役要明确选择敌人阵营"]);
-    if (c.src < 0 || c.src === p.index) out.push(["err", "请选择另一颗敌方星球作为进攻来源"]);
-    else { const s = planet(c.src); if (!s) out.push(["err", `进攻来源 #${c.src} 不在本次战况中`]);
-      else if (s.owner !== c.race) out.push(["err", `进攻来源 #${c.src} 当前归属${OWN[s.owner] || s.owner}，与所选敌人阵营${OWN[c.race] || "?"}不符`]); }
-    if (!intIn(c.hours, 1, 168)) out.push(["err", "防守时长要在 1 到 168 小时之间"]);
-    if (!intIn(c.level, 1, 1000)) out.push(["err", "强度要在 1 到 1000 之间"]);
-    if (!intIn(c.dcount, 1, 1000)) out.push(["err", "防守任务数要在 1 到 1000 之间"]);
-    if (p.defense && !p.defenseState) out.push(["warn", "这颗星已有官方防守事件：保存后沿用它的时间，或改用其他星球"]);
+    if (draft.owner !== 1) out.push(["err", uiText("防守战役需要超级地球归属：把「归属」改回超级地球")]);
+    if (![2, 3, 4].includes(c.race)) out.push(["err", uiText("防守战役要明确选择敌人阵营")]);
+    if (c.src < 0 || c.src === p.index) out.push(["err", uiText("请选择另一颗敌方星球作为进攻来源")]);
+    else { const s = planet(c.src); if (!s) out.push(["err", uiText`进攻来源 #${c.src} 不在本次战况中`]);
+      else if (s.owner !== c.race) out.push(["err", uiText`进攻来源 #${c.src} 当前归属${ownerName(s.owner) || s.owner}，与所选敌人阵营${ownerName(c.race) || "?"}不符`]); }
+    if (!intIn(c.hours, 1, 168)) out.push(["err", uiText("防守时长要在 1 到 168 小时之间")]);
+    if (!intIn(c.level, 1, 1000)) out.push(["err", uiText("强度要在 1 到 1000 之间")]);
+    if (!intIn(c.dcount, 1, 1000)) out.push(["err", uiText("防守任务数要在 1 到 1000 之间")]);
+    if (p.defense && !p.defenseState) out.push(["warn", uiText("这颗星已有官方防守事件：保存后沿用它的时间，或改用其他星球")]);
   } else {
-    if (c.type === 3 && !p.regionDefs && !p.regions.length) out.push(["warn", "这颗星没有原生分区定义，城市分区战会自动改成标准解放"]);
-    if ((c.type === 0 || c.type === 3) && p.regionDefs && !c.init) out.push(["info", `这颗星有 ${p.regionDefs} 个官方城市定义：按 CPV 规则会自动初始化分区（归属=敌人阵营）。只能改状态，不能改位置或数量`]);
-    if (c.force) out.push(["info", "强制开放：归属会改成敌人阵营" + (c.race ? `（${OWN[c.race]}）` : "（自动推断，推断不出就用虫族）")]);
-    else if ((c.type === 0 || c.type === 3) && draft.owner === 1) out.push(["warn", "归属还是超级地球：解放战役一般要把归属改成敌方，或勾选「强制开放」"]);
+    if (c.type === 3 && !p.regionDefs && !p.regions.length) out.push(["warn", uiText("这颗星没有原生分区定义，城市分区战会自动改成标准解放")]);
+    if ((c.type === 0 || c.type === 3) && p.regionDefs && !c.init) out.push(["info", uiText`这颗星有 ${p.regionDefs} 个官方城市定义：按 CPV 规则会自动初始化分区（归属=敌人阵营）。只能改状态，不能改位置或数量`]);
+    if (c.force) out.push(["info", uiText("强制开放：归属会改成敌人阵营") + (c.race ? `（${ownerName(c.race)}）` : uiText("（自动推断，推断不出就用虫族）"))]);
+    else if ((c.type === 0 || c.type === 3) && draft.owner === 1) out.push(["warn", uiText("归属还是超级地球：解放战役一般要把归属改成敌方，或勾选「强制开放」")]);
   }
   const notes = p.campaignNotes || [];
-  if ((c.init || c.open) && !p.regionDefs && !p.regions.length && !notes.some((n) => n.includes("分区"))) out.push(["warn", "这颗星没有分区，分区开关不起作用"]);
-  for (const n of notes) out.push(["warn", "服务器（按已保存的配置）：" + n]);
+  if ((c.init || c.open) && !p.regionDefs && !p.regions.length && !notes.some((n) => n.includes("分区"))) out.push(["warn", uiText("这颗星没有分区，分区开关不起作用")]);
+  for (const n of notes) out.push(["warn", uiText("服务器（按已保存的配置）：") + localizedServerMessage(n)]);
   return out;
 }
 
@@ -354,25 +364,25 @@ function renderOfficialRegions(p) {
   box.classList.remove("hidden");
   box.replaceChildren();
   const live = Object.fromEntries((p.regions || []).map((r) => [r.regionIndex, r]));
-  box.append(el("div", { class: "cregion-caption" }, `官方城市（WarInfo 定义，共 ${defs.length} 个；位置由客户端模板决定）`));
+  box.append(el("div", { class: "cregion-caption" }, uiText`官方城市（WarInfo 定义，共 ${defs.length} 个；位置由客户端模板决定）`));
   const tbl = el("table", { class: "cregion-table" });
   const thead = document.createElement("thead");
   const hr = document.createElement("tr");
-  for (const h of ["城市", "分区", "规格", "settingsHash", "flags", "归属", "血量", "可进入", "可用度"]) hr.append(el("th", {}, h));
+  for (const h of [uiText("城市"), uiText("分区"), uiText("规格"), "settingsHash", "flags", uiText("归属"), uiText("血量"), uiText("可进入"), uiText("可用度")]) hr.append(el("th", {}, h));
   thead.append(hr); tbl.append(thead);
   const tb = document.createElement("tbody");
   for (const d of defs) {
     const s = live[d.regionIndex];
     const tr = document.createElement("tr");
     const note = p.custom && Array.isArray(p.custom.regions) ? (p.custom.regions[d.regionIndex] || {}).label : "";
-    tr.append(el("td", {}, (displayName(d.names, d.name) || "（未知名）") + (note ? `（${note}）` : "")));
+    tr.append(el("td", {}, (displayName(d.names, d.name) || uiText("（未知名）")) + (note ? `（${note}）` : "")));
     tr.append(el("td", {}, String(d.regionIndex)));
-    tr.append(el("td", {}, regionSizeName(d.regionSize, d.sizeZh || d.size || (d.regionSize == null ? "—" : "规格 " + d.regionSize))));
+    tr.append(el("td", {}, regionSizeName(d.regionSize, d.sizeZh || d.size || (d.regionSize == null ? "—" : uiText("规格 ") + d.regionSize))));
     tr.append(el("td", { class: "hash" }, d.settingsHash == null ? "—" : String(d.settingsHash)));
     tr.append(el("td", {}, d.flags == null ? "—" : String(d.flags)));
-    tr.append(el("td", {}, s ? (ownerName(s.owner) || String(s.owner)) : "（尚未写入 Status）"));
-    tr.append(el("td", {}, s && s.health != null ? Number(s.health).toLocaleString() : "—"));
-    tr.append(el("td", {}, s ? (s.isAvailable ? "是" : "否") : "—"));
+    tr.append(el("td", {}, s ? (ownerName(s.owner) || String(s.owner)) : uiText("（尚未写入 Status）")));
+    tr.append(el("td", {}, s && s.health != null ? Number(s.health).toLocaleString(interfaceLanguage) : "—"));
+    tr.append(el("td", {}, s ? (s.isAvailable ? uiText("是") : uiText("否")) : "—"));
     tr.append(el("td", {}, s && s.availabilityFactor != null ? String(s.availabilityFactor) : "—"));
     tb.append(tr);
   }
@@ -387,19 +397,19 @@ function renderCamp(p) {
   $("cInit").checked = c.init; $("cOpen").checked = c.open; $("cForce").checked = c.force && c.type !== 4;
   $("cForce").disabled = c.type === 4;
   $("cDef").classList.toggle("hidden", c.type !== 4);
-  $("cHp").textContent = intIn(c.level, 1, 1000) ? ` 血量上限 ${(c.level * 50000).toLocaleString()}` : "";
+  $("cHp").textContent = intIn(c.level, 1, 1000) ? uiText` 血量上限 ${(c.level * 50000).toLocaleString(interfaceLanguage)}` : "";
   const src = $("cSrc"); src.replaceChildren();
-  if (![2, 3, 4].includes(c.race)) src.append(el("option", { value: -1 }, "先选敌人阵营"));
+  if (![2, 3, 4].includes(c.race)) src.append(el("option", { value: -1 }, uiText("先选敌人阵营")));
   else {
     const near = new Set([...(p.waypoints || []), ...S.planets.filter((x) => (x.waypoints || []).includes(p.index)).map((x) => x.index)]);
     const opts = S.planets.filter((x) => x.owner === c.race && x.index !== p.index)
       .sort((a, b) => (near.has(b.index) - near.has(a.index)) || a.index - b.index);
-    src.append(el("option", { value: -1 }, opts.length ? `选择${OWN[c.race]}星球（${opts.length} 颗）` : `没有${OWN[c.race]}星球`));
-    for (const x of opts) src.append(el("option", { value: x.index, selected: x.index === c.src }, `#${x.index} ${pname(x)}${near.has(x.index) ? "（相邻）" : ""}`));
-    if (c.src >= 0 && !opts.some((x) => x.index === c.src)) src.append(el("option", { value: c.src, selected: true }, `#${c.src}（归属不符）`));
+    src.append(el("option", { value: -1 }, opts.length ? uiText`选择${ownerName(c.race)}星球（${opts.length} 颗）` : uiText`没有${ownerName(c.race)}星球`));
+    for (const x of opts) src.append(el("option", { value: x.index, selected: x.index === c.src }, `#${x.index} ${pname(x)}${near.has(x.index) ? uiText("（相邻）") : ""}`));
+    if (c.src >= 0 && !opts.some((x) => x.index === c.src)) src.append(el("option", { value: c.src, selected: true }, uiText`#${c.src}（归属不符）`));
   }
-  const live = p.campaigns.length ? p.campaigns.map((x) => `当前：${campaignName(x.type)} · ${ownerName(x.race) || x.race} · ${x.count} 任务`).join("；") : "当前无战役";
-  $("cLive").textContent = live + (p.defense ? ` · 防守剩 ${fmtLeft(p.defense.left)}（来源 ${p.defense.sources.map((s) => "#" + s).join(",") || "?"}）` : "");
+  const live = p.campaigns.length ? p.campaigns.map((x) => uiText`当前：${campaignName(x.type)} · ${ownerName(x.race) || x.race} · ${x.count} 任务`).join("；") : uiText("当前无战役");
+  $("cLive").textContent = live + (p.defense ? uiText` · 防守剩 ${fmtLeft(p.defense.left)}（来源 ${p.defense.sources.map((s) => "#" + s).join(",") || "?"}）` : "");
   $("btnRestart").classList.toggle("hidden", !(c.type === 4 && p.defenseState));
   renderOfficialRegions(p);
   renderRegionEditor(p);
@@ -421,14 +431,14 @@ for (const [id, [key, conv]] of Object.entries(campInputs)) $(id).addEventListen
   if (!draft) return;
   draft.camp[key] = conv ? conv(e.target.value) : e.target.checked;
   if (key === "on" && draft.camp.on && !draft.camp.race && [2, 3, 4].includes(draft.owner)) draft.camp.race = draft.owner;
-  if (key === "type" && draft.camp.type === 4) { draft.camp.force = false; if (draft.owner !== 1) toast("防守战役要求归属超级地球", true); }
+  if (key === "type" && draft.camp.type === 4) { draft.camp.force = false; if (draft.owner !== 1) toast(uiText("防守战役要求归属超级地球"), true); }
   if (key === "race" && draft.camp.src >= 0) { const s = planet(draft.camp.src); if (!s || s.owner !== draft.camp.race) draft.camp.src = -1; }
   renderEditor();
 });
 $("btnRestart").addEventListener("click", async () => {
-  if (!confirm(`重新开始 #${sel} 的防守？开始和到期时间会从现在重新计算。`)) return;
-  try { const r = await api("POST", "/campaign/restart", { index: sel }); toast(r.restarted ? `已重新开始，sequence ${r.sequence}` : "没有可重置的防守"); await load(true); }
-  catch (err) { if (err.message !== "401") toast("重置失败：" + err.message, true); }
+  if (!confirm(uiText`重新开始 #${sel} 的防守？开始和到期时间会从现在重新计算。`)) return;
+  try { const r = await api("POST", "/campaign/restart", { index: sel }); toast(r.restarted ? uiText`已重新开始，sequence ${r.sequence}` : uiText("没有可重置的防守")); await load(true); }
+  catch (err) { if (err.message !== "401") toast(uiText("重置失败：") + localizedServerMessage(err.message), true); }
 });
 function partnerOf(id) { for (const [a, b] of S.pairs || []) { if (a === id) return b; if (b === id) return a; } return null; }
 
@@ -443,25 +453,25 @@ function missingPairs(ids) {
 function effectWarns(p, d) {
   const msgs = [];
   const unknown = [...new Set(d.effects.filter((id) => !effById.has(id)))];
-  if (unknown.length) msgs.push(`未登记的效果 ID（仍会保存）：${unknown.join("、")}。游戏里可能没有效果。`);
+  if (unknown.length) msgs.push(uiText`未登记的效果 ID（仍会保存）：${unknown.join("、")}。游戏里可能没有效果。`);
   const suppress = [...new Set(d.effects.filter((id) => NO_MISSIONS.has(id)))];
-  if (suppress.length) msgs.push(`${suppress.join("、")} 可能导致该星不出任务。`);
+  if (suppress.length) msgs.push(uiText`${suppress.join("、")} 可能导致该星不出任务。`);
   const cap = S.maxPerPlanet || 32;
-  if (d.effects.length > cap) msgs.push(`已经 ${d.effects.length} 条，超过常见上限 ${cap}，保存时仍会全部保留。`);
+  if (d.effects.length > cap) msgs.push(uiText`已经 ${d.effects.length} 条，超过常见上限 ${cap}，保存时仍会全部保留。`);
   const miss = missingPairs(d.effects);
-  if (miss.length) msgs.push(`缺少配对效果 ${miss.map((i) => "#" + i).join("、")}（不会自动添加，可点「补上缺失的配对」）。`);
+  if (miss.length) msgs.push(uiText`缺少配对效果 ${miss.map((i) => "#" + i).join("、")}（不会自动添加，可点「补上缺失的配对」）。`);
   const strains = d.effects.filter((id) => [1430, 1431, 1433, 1434, 1303, 1310].includes(id));
-  if (strains.length && d.owner !== 2) msgs.push("变种效果一般要放在虫族星球上。");
-  if (!p.campaign && !d.camp.on && d.owner === 1) msgs.push("这颗星没有战役，玩家进不了任务；要打的话把归属改成敌方，或在「战役」里开一场。");
+  if (strains.length && d.owner !== 2) msgs.push(uiText("变种效果一般要放在虫族星球上。"));
+  if (!p.campaign && !d.camp.on && d.owner === 1) msgs.push(uiText("这颗星没有战役，玩家进不了任务；要打的话把归属改成敌方，或在「战役」里开一场。"));
   return msgs;
 }
 function addEffectId(raw) {
   if (!draft) return;
   const id = Number(raw);
-  if (!Number.isInteger(id)) { toast("请输入整数效果 ID", true); return; }
+  if (!Number.isInteger(id)) { toast(uiText("请输入整数效果 ID"), true); return; }
   draft.effects.push(id);
   const mate = partnerOf(id);
-  if (mate !== null && !draft.effects.includes(mate)) toast(`#${id} 通常和 #${mate} 成对。不会自动添加，需要的话请点「补上缺失的配对」。`);
+  if (mate !== null && !draft.effects.includes(mate)) toast(uiText`#${id} 通常和 #${mate} 成对。不会自动添加，需要的话请点「补上缺失的配对」。`);
   $("eCustomId").value = "";
   renderEditor();
 }
@@ -470,9 +480,9 @@ $("eCustomId").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.p
 $("btnAddPairs").addEventListener("click", () => {
   if (!draft) return;
   const miss = missingPairs(draft.effects);
-  if (!miss.length) { toast("当前没有缺失的配对"); return; }
+  if (!miss.length) { toast(uiText("当前没有缺失的配对")); return; }
   draft.effects.push(...miss);
-  toast("已补上 " + miss.map((i) => "#" + i).join("、") + "。保存后才会写入快照。");
+  toast(uiText("已补上 ") + miss.map((i) => "#" + i).join("、") + uiText("。保存后才会写入快照。"));
   renderEditor();
 });
 $("setAutoPair").addEventListener("change", (e) => saveSetting({ autoPairEffects: e.target.checked }));
@@ -484,31 +494,31 @@ function renderEditor() {
   $("orderEmpty").classList.add("hidden"); $("orderEditor").classList.add("hidden");
   if (!p) return;
   $("pName").textContent = `#${p.index} ${pname(p)}`;
-  $("pMeta").textContent = `${term("sector", "星区")} ${displayName(p.sectorNames, p.sector) || "?"} · 地貌 ${p.biome || "?"}${p.terrain ? " · 地形 " + p.terrain : ""}${p.terrainHidden ? "（隐藏地形）" : ""} · 底图归属 ${ownerName(p.baseOwner) || p.baseOwner} · ${p.campaign ? "有战役" : "无战役（不出任务）"}${p.configured ? " · 已在 config.json 里修改" : ""}`;
+  $("pMeta").textContent = uiText`${term("sector", uiText("星区"))} ${displayName(p.sectorNames, p.sector) || "?"} · 地貌 ${p.biome || "?"}${p.terrain ? uiText(" · 地形 ") + p.terrain : ""}${p.terrainHidden ? uiText("（隐藏地形）") : ""} · 底图归属 ${ownerName(p.baseOwner) || p.baseOwner} · ${p.campaign ? uiText("有战役") : uiText("无战役（不出任务）")}${p.configured ? uiText(" · 已在 config.json 里修改") : ""}`;
   const so = $("pOwner"); so.replaceChildren();
-  for (const k of [1, 2, 3, 4]) so.append(el("option", { value: k, selected: draft.owner === k }, ownerName(k) + (k === p.baseOwner ? "（底图）" : "")));
-  $("pOwnerHint").textContent = draft.owner !== 1 && !draft.camp.on && !p.campaign ? "改成敌方后，服务器会自动加一条标准解放战役" : "";
+  for (const k of [1, 2, 3, 4]) so.append(el("option", { value: k, selected: draft.owner === k }, ownerName(k) + (k === p.baseOwner ? uiText("（底图）") : "")));
+  $("pOwnerHint").textContent = draft.owner !== 1 && !draft.camp.on && !p.campaign ? uiText("改成敌方后，服务器会自动加一条标准解放战役") : "";
   const chips = $("pEffects"); chips.replaceChildren();
   for (const id of draft.effects) {
-    const e = effById.get(id) || { zh: "未定义 #" + id, type: "?" };
+    const e = effById.get(id) || { zh: uiText("未定义 #") + id, type: "?" };
     const isBase = p.baseEffects.includes(id);
-    chips.append(el("span", { class: "chip " + (isBase ? "base" : "add"), title: `${e.en || ""} ${e.community ? "· " + e.community : ""} · valueTypes ${JSON.stringify(e.valueTypes)} values ${JSON.stringify(e.values)}${isBase ? " · 底图原有" : " · 新增"}` },
+    chips.append(el("span", { class: "chip " + (isBase ? "base" : "add"), title: `${e.en || ""} ${e.community ? "· " + e.community : ""} · valueTypes ${JSON.stringify(e.valueTypes)} values ${JSON.stringify(e.values)}${isBase ? uiText(" · 底图原有") : uiText(" · 新增")}` },
       el("b", {}, id), effectName(e), el("b", {}, "t" + e.type),
-      el("button", { class: "ghost", title: "移除这条", onclick: () => {
+      el("button", { class: "ghost", title: uiText("移除这条"), onclick: () => {
         const ix = draft.effects.indexOf(id);
         if (ix >= 0) draft.effects.splice(ix, 1);
         renderEditor(); } }, "×")));
   }
-  if (!draft.effects.length) chips.append(el("span", { class: "hint" }, "无效果"));
+  if (!draft.effects.length) chips.append(el("span", { class: "hint" }, uiText("无效果")));
   const cap = S.maxPerPlanet || 32;
   const cnt = $("pCount");
-  cnt.textContent = draft.effects.length > cap ? `${draft.effects.length} 条（建议最多 ${cap}）` : `${draft.effects.length} 条`;
+  cnt.textContent = draft.effects.length > cap ? uiText`${draft.effects.length} 条（建议最多 ${cap}）` : uiText`${draft.effects.length} 条`;
   cnt.classList.toggle("full", draft.effects.length > cap);
   const w = $("pWarn"); const msgs = effectWarns(p, draft);
   w.textContent = msgs.join(" "); w.classList.toggle("hidden", !msgs.length);
   const campBad = renderCamp(p);
   $("btnSave").disabled = !dirty() || campBad;
-  $("btnSave").title = campBad ? "先解决「战役」里的红色问题" : "";
+  $("btnSave").title = campBad ? uiText("先解决「战役」里的红色问题") : "";
   renderPicker();
   renderPosBox();
 }
@@ -518,14 +528,14 @@ $("btnSave").addEventListener("click", async () => {
   const p = planet(sel);
   try {
     const r = await api("POST", "/planet", { index: sel, owner: draft.owner === p.baseOwner ? null : draft.owner, effects: draft.effects, campaign: campBody() });
-    const warn = (r.warnings || []).length ? " 注意：" + r.warnings.join("；") : "";
-    toast(`已保存 #${sel}，sequence ${r.sequence}。玩家约 1 分钟内看到。${warn}`, !!warn); await load(true);
-  } catch (err) { if (err.message !== "401") toast("保存失败：" + err.message, true); }
+    const warn = (r.warnings || []).length ? uiText(" 注意：") + localizedNotices(r.warnings) : "";
+    toast(uiText`已保存 #${sel}，sequence ${r.sequence}。玩家约 1 分钟内看到。${warn}`, !!warn); await load(true);
+  } catch (err) { if (err.message !== "401") toast(uiText("保存失败：") + localizedServerMessage(err.message), true); }
 });
 $("btnReset").addEventListener("click", async () => {
-  if (!confirm(`把 #${sel} 恢复为底图（删除 config.json 里这颗星的修改）？`)) return;
-  try { const r = await api("POST", "/planet/reset", { index: sel }); toast(r.unchanged ? "本来就是底图" : `已重置，sequence ${r.sequence}`); await load(true); }
-  catch (err) { if (err.message !== "401") toast("重置失败：" + err.message, true); }
+  if (!confirm(uiText`把 #${sel} 恢复为底图（删除 config.json 里这颗星的修改）？`)) return;
+  try { const r = await api("POST", "/planet/reset", { index: sel }); toast(r.unchanged ? uiText("本来就是底图") : uiText`已重置，sequence ${r.sequence}`); await load(true); }
+  catch (err) { if (err.message !== "401") toast(uiText("重置失败：") + localizedServerMessage(err.message), true); }
 });
 
 // ---------- picker ----------
@@ -535,11 +545,12 @@ const gKey = (e) => e.groupSort || e.group;
 const eKey = (e) => e.sort ?? e.id * 10;
 function effectOrder(a, b) { const x = gKey(a), y = gKey(b); return x < y ? -1 : x > y ? 1 : eKey(a) - eKey(b); }
 const VARIANT_ALL = "敌人变种 ·*";
+function groupName(group) { return group.split(" · ").map(part => uiText(part)).join(" · "); }
 function groupMatches(e, g) { return !g || (g.endsWith("*") ? e.group.startsWith(g.slice(0, -1)) : e.group === g); }
 function effectMatches(e, q) {
   if (!q) return true;
   if (/^\d+$/.test(q) && String(e.id).startsWith(q)) return true;
-  return [e.zh, e.en, e.community, e.group, e.aliases, ...Object.values(e.names || {}), ...Object.values(e.gameTitle || {})].join(" ").toLowerCase().includes(q);
+  return [e.zh, e.en, e.community, e.group, groupName(e.group), e.aliases, ...Object.values(e.names || {}), ...Object.values(e.gameTitle || {})].join(" ").toLowerCase().includes(q);
 }
 function fillPickerFilters() {
   const g = $("eGroup"), t = $("eType"), gv = g.value, tv = t.value;
@@ -548,11 +559,11 @@ function fillPickerFilters() {
   const opts = [];
   for (const x of groups) {
     if (x.startsWith("敌人变种 · ") && !opts.some((o) => o.value === VARIANT_ALL))
-      opts.push(el("option", { value: VARIANT_ALL }, `敌人变种（全部，${S.effects.filter((e) => groupMatches(e, VARIANT_ALL)).length}）`));
-    opts.push(el("option", { value: x }, `${x}（${S.effects.filter((e) => e.group === x).length}）`));
+      opts.push(el("option", { value: VARIANT_ALL }, uiText`敌人变种（全部，${S.effects.filter((e) => groupMatches(e, VARIANT_ALL)).length}）`));
+    opts.push(el("option", { value: x }, uiText("{0}（{1}）", groupName(x), S.effects.filter((e) => e.group === x).length)));
   }
-  g.replaceChildren(el("option", { value: "" }, "全部分类"), ...opts);
-  t.replaceChildren(el("option", { value: "" }, "全部类型"), ...types.map((x) => el("option", { value: x }, "type " + x)));
+  g.replaceChildren(el("option", { value: "" }, uiText("全部分类")), ...opts);
+  t.replaceChildren(el("option", { value: "" }, uiText("全部类型")), ...types.map((x) => el("option", { value: x }, "type " + x)));
   g.value = gv; t.value = tv;
 }
 function renderPicker() {
@@ -563,7 +574,7 @@ function renderPicker() {
   const byGroup = new Map();
   for (const e of rows) { if (!byGroup.has(e.group)) byGroup.set(e.group, []); byGroup.get(e.group).push(e); }
   for (const [grp, list] of byGroup.entries()) {
-    box.append(el("div", { class: "ghead" }, `${grp} · ${list.length}`));
+    box.append(el("div", { class: "ghead" }, `${groupName(grp)} · ${list.length}`));
     for (const e of list) {
       const has = draft.effects.includes(e.id);
       const title = displayName(e.gameTitle);
@@ -573,60 +584,60 @@ function renderPicker() {
           if (has) return;
           draft.effects.push(e.id);
           const mate = partnerOf(e.id);
-          if (mate !== null && !draft.effects.includes(mate)) toast(`#${e.id} 通常和 #${mate} 成对。不会自动添加，需要的话请点「补上缺失的配对」。`);
+          if (mate !== null && !draft.effects.includes(mate)) toast(uiText`#${e.id} 通常和 #${mate} 成对。不会自动添加，需要的话请点「补上缺失的配对」。`);
           renderEditor(); } },
         el("span", { class: "idx" }, e.id), el("span", { class: "etype" }, "t" + e.type),
-        el("span", {}, effectName(e), el("small", {}, nameLanguage !== "en" && e.en ? " " + e.en : "")), el("span", {})));
+        el("span", {}, effectName(e), el("small", {}, interfaceLanguage !== "en" && e.en ? " " + e.en : "")), el("span", {})));
     }
   }
-  if (!rows.length) box.append(el("div", { class: "emptyhint" }, "没有匹配的效果"));
+  if (!rows.length) box.append(el("div", { class: "emptyhint" }, uiText("没有匹配的效果")));
 }
 for (const id of ["eq", "eGroup", "eType"]) $(id).addEventListener("input", renderPicker);
 
 // ---------- header actions ----------
 async function saveSetting(body) {
-  try { const r = await api("POST", "/settings", body); toast(`已保存设置，sequence ${r.sequence}`); await load(true); }
-  catch (err) { if (err.message !== "401") toast("设置失败：" + err.message, true); }
+  try { const r = await api("POST", "/settings", body); toast(uiText`已保存设置，sequence ${r.sequence}`); await load(true); }
+  catch (err) { if (err.message !== "401") toast(uiText("设置失败：") + localizedServerMessage(err.message), true); }
 }
 $("setBase").addEventListener("change", (e) => saveSetting({ base: e.target.value }));
 $("setScope").addEventListener("change", (e) => saveSetting({ gweScope: e.target.value }));
-$("btnReload").addEventListener("click", () => load(true).then(() => toast("已刷新")).catch((e) => toast(e.message, true)));
+$("btnReload").addEventListener("click", () => load(true).then(() => toast(uiText("已刷新"))).catch((e) => toast(e.message, true)));
 $("btnLogout").addEventListener("click", () => logout(""));
 $("btnExport").addEventListener("click", async () => {
   try { const cfg = await api("GET", "/config"); download("config.json", JSON.stringify(cfg, null, 2) + "\n"); }
-  catch (err) { if (err.message !== "401") toast(err.message, true); }
+  catch (err) { if (err.message !== "401") toast(localizedServerMessage(err.message), true); }
 });
 $("fileImport").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  let cfg; try { cfg = JSON.parse(await f.text()); } catch (_) { toast("不是合法的 JSON", true); return; }
-  if (!confirm(`用 ${f.name} 覆盖服务器的 config.json？（旧文件会备份到 data/config-backups/）`)) return;
-  try { const r = await api("PUT", "/config", cfg); toast(`已导入，sequence ${r.sequence}`); await load(); }
-  catch (err) { if (err.message !== "401") toast("导入失败：" + err.message, true); }
+  let cfg; try { cfg = JSON.parse(await f.text()); } catch (_) { toast(uiText("不是合法的 JSON"), true); return; }
+  if (!confirm(uiText`用 ${f.name} 覆盖服务器的 config.json？（旧文件会备份到 data/config-backups/）`)) return;
+  try { const r = await api("PUT", "/config", cfg); toast(uiText`已导入，sequence ${r.sequence}`); await load(); }
+  catch (err) { if (err.message !== "401") toast(uiText("导入失败：") + localizedServerMessage(err.message), true); }
 });
 $("btnPreview").addEventListener("click", async () => {
   try {
     const r = await api("GET", "/preview");
     const c = r.counts;
     const body = $("dlgBody"); body.replaceChildren(
-      el("p", { class: r.ok ? "ok" : "bad" }, r.ok ? "✔ 快照有效：HellForge 后端会接受，所有星球效果 ID 都有定义。" : "✘ 有问题：" + [...r.problems, r.undefined.length ? "未定义 ID " + r.undefined.join(",") : ""].join("；")),
-      el("p", {}, `sequence ${c.sequence} · 战争秒 ${c.time} · 定义 ${c.gwe} · 星球效果 ${c.planetActiveEffects} · 主令 ${c.assignments} · 新闻 ${c.news}`),
-      r.over32.length ? el("p", { class: "warn" }, "超过 32 条的星球（已保留，仅提示）：" + r.over32.join(",")) : null,
-      (r.undefined || []).length ? el("p", { class: "warn" }, "快照中未登记定义的效果 ID（已保留，仅提示）：" + r.undefined.join(",")) : null,
-      el("button", { onclick: () => download("snapshot.json", JSON.stringify(r.snapshot)) }, "下载完整快照"),
-      el("pre", {}, JSON.stringify({ ...r.snapshot, galacticWarEffects: `[${c.gwe} 条，下载查看]`, warInfo: "{…}", status: { ...r.snapshot.status, planetStatus: "[…]", planetRegions: "[…]", planetAttacks: "[…]" } }, null, 2)));
-    $("dlgTitle").textContent = "快照预览（= 玩家拉到的 /v1/snapshot）"; $("dlg").showModal();
-  } catch (err) { if (err.message !== "401") toast(err.message, true); }
+      el("p", { class: r.ok ? "ok" : "bad" }, r.ok ? uiText("✔ 快照有效：HellForge 后端会接受，所有星球效果 ID 都有定义。") : uiText("✘ 有问题：") + [...r.problems.map(localizedServerMessage), r.undefined.length ? uiText("未定义 ID ") + r.undefined.join(",") : ""].join("；")),
+      el("p", {}, uiText`sequence ${c.sequence} · 战争秒 ${c.time} · 定义 ${c.gwe} · 星球效果 ${c.planetActiveEffects} · 主令 ${c.assignments} · 新闻 ${c.news}`),
+      r.over32.length ? el("p", { class: "warn" }, uiText("超过 32 条的星球（已保留，仅提示）：") + r.over32.join(",")) : null,
+      (r.undefined || []).length ? el("p", { class: "warn" }, uiText("快照中未登记定义的效果 ID（已保留，仅提示）：") + r.undefined.join(",")) : null,
+      el("button", { onclick: () => download("snapshot.json", JSON.stringify(r.snapshot)) }, uiText("下载完整快照")),
+      el("pre", {}, JSON.stringify({ ...r.snapshot, galacticWarEffects: uiText`[${c.gwe} 条，下载查看]`, warInfo: "{…}", status: { ...r.snapshot.status, planetStatus: "[…]", planetRegions: "[…]", planetAttacks: "[…]" } }, null, 2)));
+    $("dlgTitle").textContent = uiText("快照预览（= 玩家拉到的 /v1/snapshot）"); $("dlg").showModal();
+  } catch (err) { if (err.message !== "401") toast(localizedServerMessage(err.message), true); }
 });
 $("dlgClose").addEventListener("click", () => $("dlg").close());
 
 // Page defaults are based on the active war without that page's overrides,
 // not on an earlier save or the bundled example config.json.
 const DEFAULT_PAGES = {
-  list: { name: "星球列表", hint: "星球归属、效果、战役和分区", describe: a => `移除 ${a.planetEntries} 条星球配置和 ${a.indices.length} 颗星的自定义分区，恢复底图与自创星球自身的默认值。保留坐标、地形和指令。` },
-  map: { name: "星图", hint: "恢复默认坐标和隐藏状态", describe: a => `移除 ${a.indices.length} 颗星的坐标和隐藏覆盖。现有星回到底图坐标，自创新星回到默认原点；保留地形、分区和战役。` },
-  orders: { name: "指令", hint: "仅使用底图的指令和新闻", describe: a => `清除 ${a.assignments} 条自定义指令和 ${a.news} 条自定义新闻。恢复附带官方指令和新闻、自定义不优先。冻结底图本身没有官方指令或新闻。` },
-  custom: { name: "自创星球", hint: "移除新建星球和底图覆盖", describe: a => `移除 ${a.indices.length} 条自创或覆盖配置，其中 ${a.removedPlanets.length} 颗新星会从战局消失，并清除它们的 ${a.linkedPlanetEntries} 条效果或战役配置。原有星球恢复底图地形、坐标及分区，保留其列表页配置。指令不会一并删除。` },
-  settings: { name: "全局设置", hint: "", describe: a => `恢复官方底图、发送全部效果定义、关闭自动补配对、解放战役使用敌人阵营。将更改 ${Object.keys(a.settings).length} 项设置；保留所有星球和指令配置。` },
+  list: { name: "星球列表", hint: "星球归属、效果、战役和分区", describe: a => uiText`移除 ${a.planetEntries} 条星球配置和 ${a.indices.length} 颗星的自定义分区，恢复底图与自创星球自身的默认值。保留坐标、地形和指令。` },
+  map: { name: "星图", hint: "恢复默认坐标和隐藏状态", describe: a => uiText`移除 ${a.indices.length} 颗星的坐标和隐藏覆盖。现有星回到底图坐标，自创新星回到默认原点；保留地形、分区和战役。` },
+  orders: { name: "指令", hint: "仅使用底图的指令和新闻", describe: a => uiText`清除 ${a.assignments} 条自定义指令和 ${a.news} 条自定义新闻。恢复附带官方指令和新闻、自定义不优先。冻结底图本身没有官方指令或新闻。` },
+  custom: { name: "自创星球", hint: "移除新建星球和底图覆盖", describe: a => uiText`移除 ${a.indices.length} 条自创或覆盖配置，其中 ${a.removedPlanets.length} 颗新星会从战局消失，并清除它们的 ${a.linkedPlanetEntries} 条效果或战役配置。原有星球恢复底图地形、坐标及分区，保留其列表页配置。指令不会一并删除。` },
+  settings: { name: "全局设置", hint: "", describe: a => uiText`恢复官方底图、发送全部效果定义、关闭自动补配对、解放战役使用敌人阵营。将更改 ${Object.keys(a.settings).length} 项设置；保留所有星球和指令配置。` },
 };
 function hasDefaultDraft(scope) {
   if (scope === "list") return (draft && dirty()) || rDirty() || $("eCustomId").value || $("rHash").value;
@@ -641,19 +652,19 @@ function hasDefaultDraft(scope) {
 async function showPageDefaults(scope) {
   const page = DEFAULT_PAGES[scope], body = $("dlgBody"), dlg = $("dlg");
   if (!page || dlg.open) return;
-  $("dlgTitle").textContent = `恢复${page.name}默认`;
-  body.replaceChildren(el("p", {}, "正在读取当前配置…")); dlg.showModal();
+  $("dlgTitle").textContent = uiText`恢复${uiText(page.name)}默认`;
+  body.replaceChildren(el("p", {}, uiText("正在读取当前配置…"))); dlg.showModal();
   const marker = body.firstChild;
   try {
     const plan = await api("POST", "/page-defaults", { page: scope });
     if (!dlg.open || body.firstChild !== marker) return;
     const hasDraft = hasDefaultDraft(scope);
-    const apply = el("button", { type: "button", class: "danger", disabled: !plan.changed && !hasDraft }, "确认恢复默认");
+    const apply = el("button", { type: "button", class: "danger", disabled: !plan.changed && !hasDraft }, uiText("确认恢复默认"));
     const indices = [...new Set([...(plan.affected.planetIndices || []), ...(plan.affected.indices || [])])];
     body.replaceChildren(el("p", {}, page.describe(plan.affected)),
-      ...(indices.length ? [el("p", { class: "hint" }, "涉及星球：" + indices.map(i => "#" + i).join("、"))] : []),
-      el("p", { class: "hint" }, plan.changed ? "确认后保存到服务器，保存前会备份。" : "服务器上的本页设置已经是默认值。"),
-      el("p", { class: "hint" }, hasDraft ? "本页对应的未保存草稿也将清除。" : ""), apply);
+      ...(indices.length ? [el("p", { class: "hint" }, uiText("涉及星球：") + indices.map(i => "#" + i).join("、"))] : []),
+      el("p", { class: "hint" }, plan.changed ? uiText("确认后保存到服务器，保存前会备份。") : uiText("服务器上的本页设置已经是默认值。")),
+      el("p", { class: "hint" }, hasDraft ? uiText("本页对应的未保存草稿也将清除。") : ""), apply);
     apply.addEventListener("click", async () => {
       apply.disabled = true;
       try {
@@ -667,14 +678,14 @@ async function showPageDefaults(scope) {
         await load(true, scope !== "list");
         for (const i of moves.keys()) if (!planet(i)) moves.delete(i);
         if (scope === "custom") { renderList(); renderMap(); }
-        dlg.close(); toast(`${page.name}已恢复默认${r.sequence ? "，sequence " + r.sequence : ""}`);
+        dlg.close(); toast(uiText`${uiText(page.name)}已恢复默认${r.sequence ? uiText("，sequence {0}", r.sequence) : ""}`);
       } catch (err) {
-        if (err.message !== "401") toast("恢复失败：" + err.message, true);
+        if (err.message !== "401") toast(uiText("恢复失败：") + localizedServerMessage(err.message), true);
         // A changed revision needs a new preview; never silently retry an old plan.
         dlg.close();
       }
     });
-  } catch (err) { if (dlg.open && body.firstChild === marker) dlg.close(); if (err.message !== "401") toast(err.message, true); }
+  } catch (err) { if (dlg.open && body.firstChild === marker) dlg.close(); if (err.message !== "401") toast(localizedServerMessage(err.message), true); }
 }
 $("btnPageDefaults").addEventListener("click", () => showPageDefaults(tab));
 $("btnDefaultSettings").addEventListener("click", () => showPageDefaults("settings"));
@@ -683,8 +694,6 @@ function download(name, text) {
   document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 window.addEventListener("beforeunload", (e) => { if ((draft && sel !== null && dirty()) || (oDraft && oDirty()) || moves.size || (xDraft && xDirty()) || rDirty()) { e.preventDefault(); e.returnValue = ""; } });
-
-if (token()) load().then(() => { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); }).catch(() => {});
 
 
 // ---------- orders (重要指令 / 次要命令 / 战略机遇 / 战略要务) ----------
@@ -698,7 +707,7 @@ const RACES = [{v:0,n:"任意阵营"},{v:2,n:"虫族"},{v:3,n:"机器人"},{v:4,
 
 function orderKinds() { return (S.orders && S.orders.kinds) || []; }
 function kindMeta(id) { return orderKinds().find((k) => k.id === id) || orderKinds()[0] || {id:"major", zh:"重要指令", title_zh:"重要指令", title_en:"MAJOR ORDER", inferred:false, default_hours:72, default_medals:40, briefing:true}; }
-function orderKindName(kind) { return kind.id === "major" ? term("majorOrder", kind.zh) : (nameLanguage === "en" ? kind.title_en : kind.zh); }
+function orderKindName(kind) { return kind.id === "major" ? term("majorOrder", kind.zh) : (interfaceLanguage === "en" ? kind.title_en : uiText(kind.zh)); }
 function orderById(id) { return (S.orders.assignments || []).find((a) => a.id32 === id); }
 function showRightPane() {
   const onOrders = tab === "orders" || tab === "custom";
@@ -784,44 +793,44 @@ function renderOrders() {
   if (!S || !S.orders) return;
   const hint = [];
   const o = S.orders;
-  if (o.officialPresent) hint.push(`官方当前还有 ${o.officialPresent} 条指令` + (S.settings.officialAssignments === false ? "（已隐藏，不写入快照）" : "（会写入快照）"));
-  if (o.staleOfficialNews) hint.push("已缓存的官方新闻是战争早期的旧条目；附带官方新闻时，从时间戳 0 拉新闻的客户端可能先看到它们。发布自定义新闻时建议关掉「附带官方新闻」，或打开「自定义排在前面」。");
+  if (o.officialPresent) hint.push(uiText`官方当前还有 ${o.officialPresent} 条指令` + (S.settings.officialAssignments === false ? uiText("（已隐藏，不写入快照）") : uiText("（会写入快照）")));
+  if (o.staleOfficialNews) hint.push(uiText("已缓存的官方新闻是战争早期的旧条目；附带官方新闻时，从时间戳 0 拉新闻的客户端可能先看到它们。发布自定义新闻时建议关掉「附带官方新闻」，或打开「自定义排在前面」。"));
   $("oOfficialHint").textContent = hint.join(" ");
   const box = $("orderList"); box.replaceChildren();
   const rows = o.assignments || [];
-  if (!rows.length) box.append(el("div", { class: "emptyhint" }, "还没有自定义指令"));
+  if (!rows.length) box.append(el("div", { class: "emptyhint" }, uiText("还没有自定义指令")));
   for (const a of rows) {
     const k = kindMeta(a._kind);
     const left = a._expiresIn;
     const s = a.setting || {};
     const line = el("div", { class: "orow" + (oSel === a.id32 ? " sel" : "") + (a._expired ? " expired" : ""), onclick: () => pickOrder(a.id32) },
       el("div", {},
-        el("span", { class: "kbadge" + (k.inferred ? " inferred" : "") }, orderKindName(k) + (k.inferred ? " · 推断" : "")),
+        el("span", { class: "kbadge" + (k.inferred ? " inferred" : "") }, orderKindName(k) + (k.inferred ? uiText(" · 推断") : "")),
         el("span", { class: "otitle" }, s.overrideTitle || ("#" + a.id32)),
-        el("small", {}, `id32 ${a.id32} · ${a._expired ? "已到期" : (left != null ? "剩余 " + fmtLeft(left) : "")} · ${(s.tasks||[]).length} 个任务`)),
-      el("span", { class: "hint" }, a._briefing ? "简报" : "")
+        el("small", {}, uiText`id32 ${a.id32} · ${a._expired ? uiText("已到期") : (left != null ? uiText("剩余 ") + fmtLeft(left) : "")} · ${(s.tasks||[]).length} 个任务`)),
+      el("span", { class: "hint" }, a._briefing ? uiText("简报") : "")
     );
     box.append(line);
   }
   const live = (o.snapshot || []).length, cap = o.max || 16;
-  if (rows.length) box.append(el("p", { class: "hint" }, `快照中现有 ${live} / ${cap} 条（含${S.settings.officialAssignments === false ? "已隐藏的" : ""}官方）。`));
+  if (rows.length) box.append(el("p", { class: "hint" }, uiText`快照中现有 ${live} / ${cap} 条（含${S.settings.officialAssignments === false ? uiText("已隐藏的") : ""}官方）。`));
   renderOrderEditor();
 }
 
 function pickOrder(id) {
-  if (oDraft && oDirty() && !confirm("当前指令有未保存的修改，放弃？")) return;
+  if (oDraft && oDirty() && !confirm(uiText("当前指令有未保存的修改，放弃？"))) return;
   const raw = orderById(id);
   if (!raw) return;
   oSel = id; oDraft = orderFrom(raw); renderOrders();
 }
 $("btnNewOrder").addEventListener("click", () => {
-  if (oDraft && oDirty() && !confirm("当前指令有未保存的修改，放弃？")) return;
+  if (oDraft && oDirty() && !confirm(uiText("当前指令有未保存的修改，放弃？"))) return;
   oSel = "new"; oDraft = freshOrder("major"); renderOrders();
 });
 
 function planetOptions(selected) {
   const frag = [];
-  frag.push(el("option", { value: "", selected: !selected }, "选择星球"));
+  frag.push(el("option", { value: "", selected: !selected }, uiText("选择星球")));
   for (const p of S.planets) {
     frag.push(el("option", { value: p.index, selected: Number(selected) === p.index }, `#${p.index} ${pname(p)}`));
   }
@@ -832,10 +841,10 @@ function renderOrderEditor() {
   showRightPane();
   if (tab !== "orders" || !oDraft) return;
   const d = oDraft, k = kindMeta(d._kind);
-  $("oName").textContent = oSel === "new" ? "新建指令" : (d.title || ("指令 #" + d.id32));
-  $("oMeta").textContent = orderKindName(k) + (k.inferred ? "（格式为推断，尚未用官方 JSON 核实）" : "（标题与 type 已用官方样本核实）") + (d.id32 ? " · id32 " + d.id32 : "");
+  $("oName").textContent = oSel === "new" ? uiText("新建指令") : (d.title || (uiText("指令 #") + d.id32));
+  $("oMeta").textContent = orderKindName(k) + (k.inferred ? uiText("（格式为推断，尚未用官方 JSON 核实）") : uiText("（标题与 type 已用官方样本核实）")) + (d.id32 ? " · id32 " + d.id32 : "");
   const selKind = $("oKind");
-  selKind.replaceChildren(...orderKinds().map((m) => el("option", { value: m.id }, orderKindName(m) + (m.inferred ? "（推断）" : ""))));
+  selKind.replaceChildren(...orderKinds().map((m) => el("option", { value: m.id }, orderKindName(m) + (m.inferred ? uiText("（推断）") : ""))));
   selKind.value = d._kind;
   $("oLang").value = d._lang;
   $("oTitle").value = d.title;
@@ -851,46 +860,46 @@ function renderOrderEditor() {
   $("oNews").checked = d._news;
   $("oNewsBox").classList.toggle("hidden", !d._news);
   $("oNewsMsg").value = d._news ? (d.newsMessage ?? suggestedNews(d)) : "";
-  $("oHelp").textContent = KIND_HELP[d._kind] || "";
+  $("oHelp").textContent = uiText(KIND_HELP[d._kind] || "");
   $("oTaskCount").textContent = `${d.tasks.length} / ${(S.orders.maxTasks || 8)}`;
   const box = $("oTasks"); box.replaceChildren();
   d.tasks.forEach((t, i) => box.append(taskRow(t, i)));
-  if (!d.tasks.length) box.append(el("div", { class: "hint" }, "用上面的按钮添加任务。解放和守住要选星球；击杀类无法根据任务结束报告自动累计进度。"));
+  if (!d.tasks.length) box.append(el("div", { class: "hint" }, uiText("用上面的按钮添加任务。解放和守住要选星球；击杀类无法根据任务结束报告自动累计进度。")));
   $("btnDeleteOrder").classList.toggle("hidden", oSel === "new");
   $("btnSaveOrder").disabled = d.tasks.length === 0;
 }
 
 function taskRow(t, i) {
-  const name = {liberate:"解放星球", hold:"到期守住", defend:"防守成功次数（推断）", kill:"击杀敌人"}[t.tmpl] || ("类型 " + t.type);
+  const name = {liberate:uiText("解放星球"), hold:uiText("到期守住"), defend:uiText("防守成功次数（推断）"), kill:uiText("击杀敌人")}[t.tmpl] || (uiText("类型 ") + t.type);
   const row = el("div", { class: "otask" }, el("span", { class: "tname" }, name));
   if (t.tmpl === "liberate" || t.tmpl === "hold") {
     const sel = el("select", { onchange: (e) => { t.planet = Number(e.target.value); } });
     sel.append(...planetOptions(t.planet));
-    row.append(el("label", {}, "星球", sel));
+    row.append(el("label", {}, uiText("星球"), sel));
   }
   if (t.tmpl === "defend") {
-    row.append(el("label", {}, "成功次数", el("input", { type: "number", min: 1, max: 1000000, value: t.goal || 1, oninput: (e) => { t.goal = Number(e.target.value); } })));
+    row.append(el("label", {}, uiText("成功次数"), el("input", { type: "number", min: 1, max: 1000000, value: t.goal || 1, oninput: (e) => { t.goal = Number(e.target.value); } })));
     const race = el("select", { onchange: (e) => { t.race = Number(e.target.value); } });
-    for (const r of RACES) race.append(el("option", { value: r.v, selected: Number(t.race||0) === r.v }, ownerName(r.v) || r.n));
-    row.append(el("label", {}, "阵营", race));
+    for (const r of RACES) race.append(el("option", { value: r.v, selected: Number(t.race||0) === r.v }, ownerName(r.v) || uiText(r.n)));
+    row.append(el("label", {}, uiText("阵营"), race));
     const ps = el("select", { onchange: (e) => { t.planet = e.target.value === "" ? 0 : Number(e.target.value); } });
     ps.append(...planetOptions(t.planet));
-    row.append(el("label", {}, "星球（可选）", ps));
+    row.append(el("label", {}, uiText("星球（可选）"), ps));
   }
   if (t.tmpl === "kill") {
-    row.append(el("label", {}, "击杀数量", el("input", { type: "number", min: 1, max: 1000000000, value: t.goal || 1, oninput: (e) => { t.goal = Number(e.target.value); } })));
+    row.append(el("label", {}, uiText("击杀数量"), el("input", { type: "number", min: 1, max: 1000000000, value: t.goal || 1, oninput: (e) => { t.goal = Number(e.target.value); } })));
     const race = el("select", { onchange: (e) => { t.race = Number(e.target.value); } });
-    for (const r of RACES) race.append(el("option", { value: r.v, selected: Number(t.race||0) === r.v }, ownerName(r.v) || r.n));
-    row.append(el("label", {}, "阵营", race));
-    row.append(el("label", {}, "武器 id32（0=不限）", el("input", { type: "number", min: 0, value: t.weapon || 0, oninput: (e) => { t.weapon = Number(e.target.value); } })));
+    for (const r of RACES) race.append(el("option", { value: r.v, selected: Number(t.race||0) === r.v }, ownerName(r.v) || uiText(r.n)));
+    row.append(el("label", {}, uiText("阵营"), race));
+    row.append(el("label", {}, uiText("武器 id32（0=不限）"), el("input", { type: "number", min: 0, value: t.weapon || 0, oninput: (e) => { t.weapon = Number(e.target.value); } })));
   }
-  row.append(el("button", { class: "ghost small", type: "button", onclick: () => { oDraft.tasks.splice(i, 1); if (!oDraft._flagsManual) oDraft.flags = suggestedFlags(oDraft.tasks); renderOrderEditor(); } }, "移除"));
+  row.append(el("button", { class: "ghost small", type: "button", onclick: () => { oDraft.tasks.splice(i, 1); if (!oDraft._flagsManual) oDraft.flags = suggestedFlags(oDraft.tasks); renderOrderEditor(); } }, uiText("移除")));
   return row;
 }
 
 document.querySelectorAll(".order-templates button").forEach((b) => b.addEventListener("click", () => {
   if (!oDraft) return;
-  if (oDraft.tasks.length >= (S.orders.maxTasks || 8)) { toast("每条指令最多 " + (S.orders.maxTasks || 8) + " 个任务", true); return; }
+  if (oDraft.tasks.length >= (S.orders.maxTasks || 8)) { toast(uiText("每条指令最多 ") + (S.orders.maxTasks || 8) + uiText(" 个任务"), true); return; }
   const tmpl = b.dataset.tmpl;
   const row = tmpl === "liberate" ? { tmpl, type: 11, planet: 0 }
     : tmpl === "hold" ? { tmpl, type: 13, planet: 0 }
@@ -944,19 +953,19 @@ $("btnUndoOrder").addEventListener("click", () => {
 });
 $("btnDeleteOrder").addEventListener("click", async () => {
   if (oSel === "new" || !oDraft) return;
-  if (!confirm("删除这条自定义指令？配套新闻（若有）会一并删除。")) return;
+  if (!confirm(uiText("删除这条自定义指令？配套新闻（若有）会一并删除。"))) return;
   const keep = (S.orders.assignments || []).filter((a) => a.id32 !== oSel);
   const dropNews = oDraft._newsId;
   const news = (S.orders.news || []).filter((n) => n.id !== dropNews);
   try {
     const r = await api("POST", "/orders", { assignments: keep, news });
-    toast(warnToast("已删除", r)); oSel = null; oDraft = null; await load(true);
-  } catch (err) { if (err.message !== "401") toast("删除失败：" + err.message, true); }
+    toast(warnToast(uiText("已删除"), r)); oSel = null; oDraft = null; await load(true);
+  } catch (err) { if (err.message !== "401") toast(uiText("删除失败：") + localizedServerMessage(err.message), true); }
 });
 $("btnSaveOrder").addEventListener("click", async () => {
   if (!oDraft) return;
-  if (!oDraft.tasks.length) { toast("请先添加任务", true); return; }
-  if (oDraft.tasks.some((t) => (t.tmpl === "liberate" || t.tmpl === "hold") && !t.planet)) { toast("解放/守住任务请选择星球", true); return; }
+  if (!oDraft.tasks.length) { toast(uiText("请先添加任务"), true); return; }
+  if (oDraft.tasks.some((t) => (t.tmpl === "liberate" || t.tmpl === "hold") && !t.planet)) { toast(uiText("解放/守住任务请选择星球"), true); return; }
   const payload = orderPayload(oDraft);
   if (oSel !== "new") payload.id32 = oSel;
   const list = (S.orders.assignments || []).map((a) => a.id32 === payload.id32 ? payload : a);
@@ -979,16 +988,16 @@ $("btnSaveOrder").addEventListener("click", async () => {
   }
   try {
     const r = await api("POST", "/orders", { assignments: list, news });
-    toast(warnToast("指令已保存，玩家约 1 分钟内看到", r), !!(r.warnings || []).length);
+    toast(warnToast(uiText("指令已保存，玩家约 1 分钟内看到"), r), !!(r.warnings || []).length);
     const saved = (r.assignments || []).find((a) => a.id32 === payload.id32) || (r.assignments || []).at(-1);
     oSel = saved ? saved.id32 : oSel; oDraft = null; await load(true);
-  } catch (err) { if (err.message !== "401") toast("保存失败：" + err.message, true); }
+  } catch (err) { if (err.message !== "401") toast(uiText("保存失败：") + localizedServerMessage(err.message), true); }
 });
 function nextNewsId(news) {
   const used = news.map((n) => n.id).filter((x) => typeof x === "number");
   return Math.max(9000, ...used, 9000) + 1;
 }
-function warnToast(head, r) { return head + `，sequence ${r.sequence}` + ((r.warnings || []).length ? "。注意：" + r.warnings.join("；") : ""); }
+function warnToast(head, r) { return head + uiText("，sequence {0}", r.sequence) + ((r.warnings || []).length ? uiText("。注意：") + localizedNotices(r.warnings) : ""); }
 
 $("oOfficialAsg").addEventListener("change", (e) => saveSetting({ officialAssignments: e.target.checked }));
 $("oOfficialNews").addEventListener("change", (e) => saveSetting({ officialNews: e.target.checked }));
@@ -1028,7 +1037,7 @@ document.querySelectorAll("#segMode button").forEach((b) => b.addEventListener("
 document.querySelectorAll("#segGlass button").forEach((b) => b.addEventListener("click", () => { pref.glass = b.dataset.v; applyLook(); }));
 $("accentPick").addEventListener("input", (e) => { pref.accent = e.target.value; applyLook(); });
 $("starsOn").addEventListener("change", (e) => { pref.stars = e.target.checked; applyLook(); });
-$("btnResetLook").addEventListener("click", () => { Object.assign(pref, DEFAULT_LOOK); applyLook(); toast("已恢复默认外观"); });
+$("btnResetLook").addEventListener("click", () => { Object.assign(pref, DEFAULT_LOOK); applyLook(); toast(uiText("已恢复默认外观")); });
 const togglePanel = () => $("themePanel").classList.toggle("hidden");
 $("btnTheme").addEventListener("click", togglePanel); $("btnThemeLogin").addEventListener("click", togglePanel);
 $("themeClose").addEventListener("click", togglePanel);
@@ -1077,27 +1086,27 @@ const REGION_ZH = { region_arctic: "冰川", region_coniferous: "针叶林", reg
 const TERRAIN_GROUP = { featured: "隐藏地形 · UVP / 寂域 / 教程（火星）/ 异常", dev: "隐藏地形 · 开发测试行 DEV", template: "隐藏地形 · 生态模板行（无名 / 通用）", unused: "隐藏地形 · 未上战场的星" };
 function hiddenTerrains() { return S.hiddenTerrains || (S.terrainPresets || []).map((t) => ({ ...t, kind: "featured" })); }
 function hiddenTerrain(h) { return hiddenTerrains().find((t) => t.settingsHash === h); }
-function regionZh(r) { return REGION_ZH[r] || (r || "").replace(/^region_/, ""); }
+function regionZh(r) { return uiText(REGION_ZH[r] || (r || "").replace(/^region_/, "")); }
 function regionInfo(h) {
   const r = (S.terrainRegions || {})[String(h)];
-  if (!r) return { short: "分区未知", long: "城市分区：未知（分区是服务器 WarInfo 按星球编号定义的，这一行在战况数据里没有编号，静态数据推不出来）" };
-  if (!r.count) return { short: "无分区", long: `城市分区：0（底图 WarInfo 里 #${r.planet} 没有 planetRegions）` };
-  const parts = ["巨型城市", "城市", "小镇", "聚落"].filter((k) => r.sizes[k]).map((k) => `${k} ${r.sizes[k]}`);
+  if (!r) return { short: uiText("分区未知"), long: uiText("城市分区：未知（分区是服务器 WarInfo 按星球编号定义的，这一行在战况数据里没有编号，静态数据推不出来）") };
+  if (!r.count) return { short: uiText("无分区"), long: uiText`城市分区：0（底图 WarInfo 里 #${r.planet} 没有 planetRegions）` };
+  const parts = ["巨型城市", "城市", "小镇", "聚落"].filter((k) => r.sizes[k]).map((k) => `${uiText(k)} ${r.sizes[k]}`);
   for (const k of Object.keys(r.sizes)) if (!["巨型城市", "城市", "小镇", "聚落"].includes(k)) parts.push(`size ${k}: ${r.sizes[k]}`);
-  return { short: `分区 ${r.count}（${parts.join(" / ")}）`, long: `城市分区：${r.count} 个（${parts.join("、")}），来自底图 WarInfo 里 #${r.planet} 的 planetRegions；换地形不会带上分区，要用「复制城市分区自 ${r.planet}」` };
+  return { short: uiText`分区 ${r.count}（${parts.join(" / ")}）`, long: uiText`城市分区：${r.count} 个（${parts.join("、")}），来自底图 WarInfo 里 #${r.planet} 的 planetRegions；换地形不会带上分区，要用「复制城市分区自 ${r.planet}」` };
 }
 function terrainLabel(t) {
-  const nm = (displayName(t.names, nameLanguage === "en" ? t.name : t.zh || t.name) || "（无名）") + " · " + t.debug;
+  const nm = (displayName(t.names, interfaceLanguage === "en" ? t.name : t.zh || t.name) || uiText("（无名）")) + " · " + t.debug;
   return `${nm} · ${t.setup}${t.region ? " / " + regionZh(t.region) : ""} · ${regionInfo(t.settingsHash).short} · ${t.settingsHash}`;
 }
 function terrainDesc(h) {
   if (!h) return "";
   const t = hiddenTerrain(h);
-  if (t) return `隐藏地形：${t.name || "（无名）"}，debug ${t.debug}，setup ${t.setup}，region ${t.region || "?"}${t.row !== undefined ? `，planet_data 第 ${t.row} 行` : ""}${t.note ? "；" + t.note : ""}。` +
-    (t.name ? "名字按 debug_name 从 hd2-datamined 对上（build " + (S.terrainNameBuild || "26088801") + "），" : "") + "settingsHash 来自 host-ops catalog_data.c。" + regionInfo(h).long + "。";
+  if (t) return uiText`隐藏地形：${t.name || uiText("（无名）")}，debug ${t.debug}，setup ${t.setup}，region ${t.region || "?"}${t.row !== undefined ? uiText`，planet_data 第 ${t.row} 行` : ""}${t.note ? uiText("；{0}", t.note) : ""}。` +
+    (t.name ? uiText("名字按 debug_name 从 hd2-datamined 对上（build ") + (S.terrainNameBuild || "26088801") + uiText("），") : "") + uiText("settingsHash 来自 host-ops catalog_data.c。") + " " + regionInfo(h).long + uiText("。");
   const q = S.planets.find((p) => p.settingsHash === h && !p.terrainHidden);
-  if (q) return `现有星球 #${q.index} ${pname(q)} 的地形：${q.terrain || q.biome || "?"}（选它等于复制那颗星的名字和地形）。` + regionInfo(h).long + "。";
-  return "目录外的 settingsHash：不在 438 行里，游戏里会怎样未知（实验）。";
+  if (q) return uiText`现有星球 #${q.index} ${pname(q)} 的地形：${q.terrain || q.biome || "?"}（选它等于复制那颗星的名字和地形）。` + regionInfo(h).long + uiText("。");
+  return uiText("目录外的 settingsHash：不在 438 行里，游戏里会怎样未知（实验）。");
 }
 
 // ---------- 自创星球 (config customPlanets) ----------
@@ -1111,20 +1120,20 @@ function renderCustom() {
   if (!S) return;
   const box = $("customList"); box.replaceChildren();
   const list = S.customPlanets || [];
-  if (!list.length) box.append(el("p", { class: "hint" }, "还没有自创星球或覆盖设置。"));
+  if (!list.length) box.append(el("p", { class: "hint" }, uiText("还没有自创星球或覆盖设置。")));
   for (const e of list) {
     const preset = hiddenTerrain(e.settingsHash);
     box.append(el("div", { class: "prow" + (e.index === xSel ? " sel" : ""), onclick: () => pickCustom(e.index) },
       el("span", { class: "idx" }, "#" + e.index),
       el("span", { class: "pn" }, customLabel(e), el("small", {}, preset ? " " + (preset.name || preset.debug) : (e.settingsHash ? " hash " + e.settingsHash : ""))),
-      el("span", { class: "kbadge" }, e.mode === "override" ? "覆盖" : "新建"),
-      el("span", { class: "ec" }, e.hidden ? "原点" : (e.position ? `(${e.position.x}, ${e.position.y})` : ""))));
+      el("span", { class: "kbadge" }, e.mode === "override" ? uiText("覆盖") : uiText("新建")),
+      el("span", { class: "ec" }, e.hidden ? uiText("原点") : (e.position ? `(${e.position.x}, ${e.position.y})` : ""))));
   }
   showRightPane();
   renderCustomEditor();
 }
 function pickCustom(i) {
-  if (xDraft && xDirty() && !confirm("当前自创星球有未保存的修改，放弃？")) return;
+  if (xDraft && xDirty() && !confirm(uiText("当前自创星球有未保存的修改，放弃？"))) return;
   const found = (S.customPlanets || []).find((e) => e.index === i);
   xSel = i; xDraft = JSON.parse(JSON.stringify(found)); xOrig = JSON.stringify(found);
   renderCustom();
@@ -1134,13 +1143,13 @@ function nextFreeIndex() {
   let i = 274; while (used.has(i)) i++; return i;
 }
 $("btnNewCustom").addEventListener("click", () => {
-  if (xDraft && xDirty() && !confirm("当前自创星球有未保存的修改，放弃？")) return;
+  if (xDraft && xDirty() && !confirm(uiText("当前自创星球有未保存的修改，放弃？"))) return;
   const t = hiddenTerrains()[0];
-  xSel = "new"; xDraft = { index: nextFreeIndex(), mode: "new", label: t ? t.name + "（自创）" : "", settingsHash: t ? t.settingsHash : 0, hidden: true, initialOwner: 1, owner: 1 };
+  xSel = "new"; xDraft = { index: nextFreeIndex(), mode: "new", label: t ? t.name + uiText("（自创）") : "", settingsHash: t ? t.settingsHash : 0, hidden: true, initialOwner: 1, owner: 1 };
   xOrig = "{}"; renderCustom();
 });
 $("btnNewOverride").addEventListener("click", () => {
-  if (xDraft && xDirty() && !confirm("当前自创星球有未保存的修改，放弃？")) return;
+  if (xDraft && xDirty() && !confirm(uiText("当前自创星球有未保存的修改，放弃？"))) return;
   const idx = sel !== null && (S.baseIndices || []).includes(sel) ? sel : 264;
   xSel = "new"; xDraft = { index: idx, mode: "override" }; xOrig = "{}"; renderCustom();
 });
@@ -1149,37 +1158,37 @@ function setOrDel(key, v) { if (v === undefined) delete xDraft[key]; else xDraft
 function xChecks() {
   const d = xDraft, out = [];
   const inBase = (S.baseIndices || []).includes(d.index);
-  if (!Number.isInteger(d.index) || d.index < 0) out.push(["err", "星球编号要是非负整数"]);
-  if (d.mode === "new" && inBase) out.push(["err", `#${d.index} 已在底图里：改用「覆盖现有星球」`]);
-  if (d.mode === "override" && !inBase) out.push(["err", `#${d.index} 不在底图里：改用「新建」`]);
-  if (d.mode === "new" && !d.settingsHash) out.push(["err", "新建需要地形模板 settingsHash"]);
+  if (!Number.isInteger(d.index) || d.index < 0) out.push(["err", uiText("星球编号要是非负整数")]);
+  if (d.mode === "new" && inBase) out.push(["err", uiText`#${d.index} 已在底图里：改用「覆盖现有星球」`]);
+  if (d.mode === "override" && !inBase) out.push(["err", uiText`#${d.index} 不在底图里：改用「新建」`]);
+  if (d.mode === "new" && !d.settingsHash) out.push(["err", uiText("新建需要地形模板 settingsHash")]);
   for (const k of ["settingsHash", "planetNameId32", "planetBiomeId32", "sector", "maxHealth", "health", "copyRegionsFrom"])
-    if (k in d && !Number.isInteger(d[k])) out.push(["err", `${k} 要是整数`]);
-  if ("regenPerSecond" in d && !(d.regenPerSecond >= 0)) out.push(["err", "regenPerSecond 要是非负数"]);
-  if (d.position && (Math.abs(d.position.x) > 1 || Math.abs(d.position.y) > 1 || !Number.isFinite(d.position.x) || !Number.isFinite(d.position.y))) out.push(["err", "坐标要在 -1..1 之间"]);
+    if (k in d && !Number.isInteger(d[k])) out.push(["err", uiText`${k} 要是整数`]);
+  if ("regenPerSecond" in d && !(d.regenPerSecond >= 0)) out.push(["err", uiText("regenPerSecond 要是非负数")]);
+  if (d.position && (Math.abs(d.position.x) > 1 || Math.abs(d.position.y) > 1 || !Number.isFinite(d.position.x) || !Number.isFinite(d.position.y))) out.push(["err", uiText("坐标要在 -1..1 之间")]);
   const others = new Set([...(S.baseIndices || []), ...(S.customPlanets || []).map((e) => e.index)]);
-  for (const w of d.waypoints || []) if (!others.has(w) || w === d.index) out.push(["warn", `waypoint #${w} 不存在或是自己，保存后会被去掉`]);
-  if (d.position && !d.hidden) { const o = overlapsOf(d.index, d.position); if (o.length) out.push(["warn", "和 " + o.map((q) => "#" + q.index).join("、") + " 重叠"]); }
-  if (d.hidden) out.push(["info", "藏在原点 (0,0)：星图上和超级地球重叠，可以当 host-ops 入口星用（入口必须是战况里有的星）"]);
-  if (d.unreachable) out.push(["warn", "1190「无法抵达」可能让这颗星不出任务"]);
-  if ("planetNameId32" in d || "planetBiomeId32" in d) out.push(["warn", "planetNameId32 / planetBiomeId32 的含义没有核实"]);
+  for (const w of d.waypoints || []) if (!others.has(w) || w === d.index) out.push(["warn", uiText`waypoint #${w} 不存在或是自己，保存后会被去掉`]);
+  if (d.position && !d.hidden) { const o = overlapsOf(d.index, d.position); if (o.length) out.push(["warn", uiText("和 ") + o.map((q) => "#" + q.index).join("、") + uiText(" 重叠")]); }
+  if (d.hidden) out.push(["info", uiText("藏在原点 (0,0)：星图上和超级地球重叠，可以当 host-ops 入口星用（入口必须是战况里有的星）")]);
+  if (d.unreachable) out.push(["warn", uiText("1190「无法抵达」可能让这颗星不出任务")]);
+  if ("planetNameId32" in d || "planetBiomeId32" in d) out.push(["warn", uiText("planetNameId32 / planetBiomeId32 的含义没有核实")]);
   const preset = hiddenTerrain(d.settingsHash);
-  if (d.settingsHash && !preset && !S.planets.some((p) => p.settingsHash === d.settingsHash)) out.push(["warn", "这个 settingsHash 不在 438 行目录（隐藏地形 + 现有星球）里，实验"]);
-  if (preset && preset.kind === "dev") out.push(["info", "DEV 开发测试行：开发用地图，能不能正常出任务未知"]);
-  if (d.mode === "new") out.push(["info", "【未验证】HellForge 下游戏是否接受新编号、能否开局，需要在游戏里实测"]);
-  for (const n of (S.customNotes || {})[String(d.index)] || []) out.push(["warn", "服务器（按已保存的配置）：" + n]);
+  if (d.settingsHash && !preset && !S.planets.some((p) => p.settingsHash === d.settingsHash)) out.push(["warn", uiText("这个 settingsHash 不在 438 行目录（隐藏地形 + 现有星球）里，实验")]);
+  if (preset && preset.kind === "dev") out.push(["info", uiText("DEV 开发测试行：开发用地图，能不能正常出任务未知")]);
+  if (d.mode === "new") out.push(["info", uiText("【未验证】HellForge 下游戏是否接受新编号、能否开局，需要在游戏里实测")]);
+  for (const n of (S.customNotes || {})[String(d.index)] || []) out.push(["warn", uiText("服务器（按已保存的配置）：") + localizedServerMessage(n)]);
   return out;
 }
 function renderCustomEditor() {
   if (!xDraft) return;
   const d = xDraft;
-  $("xName").textContent = xSel === "new" ? (d.mode === "new" ? "新建星球" : "覆盖现有星球") : `#${d.index} ${customLabel(d)}`;
+  $("xName").textContent = xSel === "new" ? (d.mode === "new" ? uiText("新建星球") : uiText("覆盖现有星球")) : `#${d.index} ${customLabel(d)}`;
   const p = planet(d.index);
-  $("xMeta").textContent = p ? `当前快照：settingsHash ${p.settingsHash} · 坐标 (${p.x}, ${p.y}) · ${OWN[p.owner] || p.owner} · ${p.campaign ? "有战役" : "无战役"}` : "保存后出现在列表和星图里";
-  $("xHelp").textContent = X_HELP[d.mode] || "";
+  $("xMeta").textContent = p ? uiText`当前快照：settingsHash ${p.settingsHash} · 坐标 (${p.x}, ${p.y}) · ${ownerName(p.owner) || p.owner} · ${p.campaign ? uiText("有战役") : uiText("无战役")}` : uiText("保存后出现在列表和星图里");
+  $("xHelp").textContent = uiText(X_HELP[d.mode] || "");
   $("xMode").value = d.mode; $("xIndex").value = d.index; $("xLabel").value = d.label || "";
   renderTerrainSelect();
-  $("xPresetSrc").textContent = "地形来源：" + (S.terrainSource || S.terrainPresetSource || "");
+  $("xPresetSrc").textContent = uiText("地形来源：") + (S.terrainSource || S.terrainPresetSource || "");
   $("xTerrainInfo").textContent = terrainDesc(d.settingsHash);
   $("xHash").value = d.settingsHash ?? ""; $("xRegions").value = d.copyRegionsFrom ?? "";
   $("xNameId").value = d.planetNameId32 ?? ""; $("xBiomeId").value = d.planetBiomeId32 ?? "";
@@ -1199,10 +1208,10 @@ function renderCustomEditor() {
 function renderTerrainSelect() {
   const d = xDraft, ps = $("xPreset"), f = ($("xPresetFilter").value || "").trim().toLowerCase();
   const ok = (label, h) => !f || h === d.settingsHash || label.toLowerCase().includes(f);
-  ps.replaceChildren(el("option", { value: "" }, d.mode === "override" ? "（不改地形）" : "（自己填 settingsHash）"));
+  ps.replaceChildren(el("option", { value: "" }, d.mode === "override" ? uiText("（不改地形）") : uiText("（自己填 settingsHash）")));
   const groups = new Map();
   for (const t of hiddenTerrains()) {
-    const g = t.kind === "unused" ? `${TERRAIN_GROUP.unused} · ${regionZh(t.region)}` : (TERRAIN_GROUP[t.kind] || TERRAIN_GROUP.template);
+    const g = t.kind === "unused" ? `${uiText(TERRAIN_GROUP.unused)} · ${regionZh(t.region)}` : uiText(TERRAIN_GROUP[t.kind] || TERRAIN_GROUP.template);
     const label = [terrainLabel(t), t.name, t.zh, ...Object.values(t.names || {}), t.group].join(" ") + (t.group === "tutorial" ? " 火星 mars" : "") + " 隐藏";
     if (!ok(label, t.settingsHash)) continue;
     if (!groups.has(g)) groups.set(g, []);
@@ -1214,8 +1223,8 @@ function renderTerrainSelect() {
   const seen = new Set();
   const donors = S.planets.filter((q) => q.settingsHash && !hid.has(q.settingsHash) && !seen.has(q.settingsHash) && seen.add(q.settingsHash))
     .map((q) => [q, `#${q.index} ${pname(q)} · ${q.terrain || q.biome || "?"} · ${regionInfo(q.settingsHash).short} · ${q.settingsHash}`]).filter(([q, l]) => ok([l, q.zh, q.en, ...Object.values(q.names || {})].join(" "), q.settingsHash));
-  if (donors.length) ps.append(el("optgroup", { label: `现有星球的地形（${donors.length}）` }, ...donors.map(([q, l]) => el("option", { value: q.settingsHash, selected: q.settingsHash === d.settingsHash && !hid.has(d.settingsHash) }, l))));
-  $("xPresetFilter").title = f ? `筛出隐藏地形 ${n} 条、现有星球 ${donors.length} 颗` : `隐藏地形 ${hid.size} 条`;
+  if (donors.length) ps.append(el("optgroup", { label: uiText`现有星球的地形（${donors.length}）` }, ...donors.map(([q, l]) => el("option", { value: q.settingsHash, selected: q.settingsHash === d.settingsHash && !hid.has(d.settingsHash) }, l))));
+  $("xPresetFilter").title = f ? uiText`筛出隐藏地形 ${n} 条、现有星球 ${donors.length} 颗` : uiText`隐藏地形 ${hid.size} 条`;
 }
 $("xPresetFilter").addEventListener("input", () => { if (xDraft) renderTerrainSelect(); });
 function bindX(id, fn, ev) { $(id).addEventListener(ev || "change", (e) => { fn(e.target); renderCustomEditor(); }); }
@@ -1241,7 +1250,7 @@ bindX("xHp", (t) => { setOrDel("health", optNum(t.value)); });
 bindX("xRegen", (t) => { setOrDel("regenPerSecond", optNum(t.value)); });
 $("btnAutoWay").addEventListener("click", () => {
   const pos = xDraft.position || { x: Number($("xX").value), y: Number($("xY").value) };
-  if (xDraft.hidden) { toast("藏在原点时不连线", true); return; }
+  if (xDraft.hidden) { toast(uiText("藏在原点时不连线"), true); return; }
   const near = S.planets.filter((q) => q.index !== xDraft.index && !q.atOrigin && q.x !== null)
     .map((q) => [Math.hypot(q.x - pos.x, q.y - pos.y), q.index]).sort((a, b) => a[0] - b[0]).slice(0, 2).map((a) => a[1]);
   xDraft.waypoints = near; renderCustomEditor();
@@ -1258,17 +1267,17 @@ $("btnSaveCustom").addEventListener("click", async () => {
   try {
     const r = await api("POST", "/custom-planet", body);
     xSel = r.entry.index; xOrig = JSON.stringify(r.entry); xDraft = JSON.parse(xOrig);
-    const warn = (r.warnings || []).length ? " 注意：" + r.warnings.join("；") : "";
-    toast(`已保存 #${r.entry.index}，sequence ${r.sequence}。${warn}`, false);
+    const warn = (r.warnings || []).length ? uiText(" 注意：") + localizedNotices(r.warnings) : "";
+    toast(uiText`已保存 #${r.entry.index}，sequence ${r.sequence}。${warn}`, false);
     await load(true);
-  } catch (err) { if (err.message !== "401") toast("保存失败：" + err.message, true); }
+  } catch (err) { if (err.message !== "401") toast(uiText("保存失败：") + localizedServerMessage(err.message), true); }
 });
 $("btnDeleteCustom").addEventListener("click", async () => {
   const d = xDraft;
-  const msg = d.mode === "new" ? `删除自创星球 #${d.index}？它在列表里的战役 / 效果设置也一起删除。` : `删除 #${d.index} 的覆盖设置（恢复底图的地形 / 坐标等）？`;
+  const msg = d.mode === "new" ? uiText`删除自创星球 #${d.index}？它在列表里的战役 / 效果设置也一起删除。` : uiText`删除 #${d.index} 的覆盖设置（恢复底图的地形 / 坐标等）？`;
   if (!confirm(msg)) return;
-  try { const r = await api("POST", "/custom-planet/delete", { index: xSel }); xSel = null; xDraft = null; xOrig = null; toast(`已删除，sequence ${r.sequence}`); await load(true); }
-  catch (err) { if (err.message !== "401") toast("删除失败：" + err.message, true); }
+  try { const r = await api("POST", "/custom-planet/delete", { index: xSel }); xSel = null; xDraft = null; xOrig = null; toast(uiText`已删除，sequence ${r.sequence}`); await load(true); }
+  catch (err) { if (err.message !== "401") toast(uiText("删除失败：") + localizedServerMessage(err.message), true); }
 });
 $("btnEditCampaign").addEventListener("click", () => {
   const i = xDraft.index;
@@ -1278,7 +1287,7 @@ $("btnEditCampaign").addEventListener("click", () => {
 
 // ---------- 城市分区编辑（customPlanets[].regions，POST /planet-regions） ----------
 let rSel = null, rDraft = null, rOrig = "[]";
-const SIZE_ZH = { 0: "聚落", 1: "小镇", 2: "城市", 3: "巨型城市" };
+const SIZE_ZH = { 0: uiText("聚落"), 1: uiText("小镇"), 2: uiText("城市"), 3: uiText("巨型城市") };
 const SIZE_HP = { 0: 100000, 1: 200000, 2: 400000, 3: 600000 };
 function regionTpl(h) { return (S.regionCatalog || []).find((c) => c.settingsHash === h); }
 function rDirty() { return rDraft !== null && JSON.stringify(rDraft) !== rOrig; }
@@ -1292,7 +1301,7 @@ function rInit(p) {
 }
 function tplLabel(c) {
   const pl = planet(c.planetIndex);
-  return `${displayName(c.names, c.name) || "（未知名）"} · ${regionSizeName(c.regionSize, c.sizeZh || "规格 " + c.regionSize)} · 血量 ${Number(c.maxHealth).toLocaleString()}${c.flags ? " · flags " + c.flags : ""} · 来自 #${c.planetIndex} ${pl ? pname(pl) : ""} 第 ${c.regionIndex} 格 · ${c.settingsHash}`;
+  return uiText`${displayName(c.names, c.name) || uiText("（未知名）")} · ${regionSizeName(c.regionSize, c.sizeZh || uiText("规格 ") + c.regionSize)} · 血量 ${Number(c.maxHealth).toLocaleString(interfaceLanguage)}${c.flags ? " · flags " + c.flags : ""} · 来自 #${c.planetIndex} ${pl ? pname(pl) : ""} 第 ${c.regionIndex} 格 · ${c.settingsHash}`;
 }
 // The enemy race a planet is fought against (owner, else its campaign / campaign config), 0 = none.
 function enemyRace(p) {
@@ -1307,37 +1316,37 @@ function rChecks(p) {
   const live = Object.fromEntries((p.regions || []).map((r) => [r.regionIndex, r]));
   const enemy = enemyRace(p);
   const fights = enemy && (p.campaign || (p.campaigns || []).length || (p.campaignConfig || {}).campaign === true || (p.campaignConfig || {}).force_open === true || [2, 3, 4].includes(p.owner));
-  if (rDraft.length > 8) out.push(["warn", `${rDraft.length} 个分区：官方单星最多 8 个，更多能不能显示未知`]);
+  if (rDraft.length > 8) out.push(["warn", uiText`${rDraft.length} 个分区：官方单星最多 8 个，更多能不能显示未知`]);
   const seen = new Map();
   rDraft.forEach((r, i) => {
-    if (!Number.isInteger(r.settingsHash) || r.settingsHash <= 0) out.push(["err", `第 ${i} 格：settingsHash 要是正整数`]);
-    if (r.maxHealth !== undefined && !(Number.isInteger(r.maxHealth) && r.maxHealth >= 2)) out.push(["err", `第 ${i} 格：maxHealth 要是 ≥2 的整数`]);
-    if (r.flags !== undefined && !(Number.isInteger(r.flags) && r.flags >= 0)) out.push(["err", `第 ${i} 格：flags 要是非负整数`]);
+    if (!Number.isInteger(r.settingsHash) || r.settingsHash <= 0) out.push(["err", uiText`第 ${i} 格：settingsHash 要是正整数`]);
+    if (r.maxHealth !== undefined && !(Number.isInteger(r.maxHealth) && r.maxHealth >= 2)) out.push(["err", uiText`第 ${i} 格：maxHealth 要是 ≥2 的整数`]);
+    if (r.flags !== undefined && !(Number.isInteger(r.flags) && r.flags >= 0)) out.push(["err", uiText`第 ${i} 格：flags 要是非负整数`]);
     const st = r.status;
     if (st) {
       const mh = r.maxHealth ?? regionTpl(r.settingsHash)?.maxHealth ?? SIZE_HP[r.regionSize ?? 2];
-      if (st.health !== undefined && !(Number.isInteger(st.health) && st.health >= 0 && st.health <= mh)) out.push(["err", `第 ${i} 格：血量要是 0..${mh} 的整数`]);
-      if (st.availabilityFactor !== undefined && !(st.availabilityFactor >= 0 && st.availabilityFactor <= 1)) out.push(["err", `第 ${i} 格：可用度要在 0..1`]);
+      if (st.health !== undefined && !(Number.isInteger(st.health) && st.health >= 0 && st.health <= mh)) out.push(["err", uiText`第 ${i} 格：血量要是 0..${mh} 的整数`]);
+      if (st.availabilityFactor !== undefined && !(st.availabilityFactor >= 0 && st.availabilityFactor <= 1)) out.push(["err", uiText`第 ${i} 格：可用度要在 0..1`]);
     }
     const cur = st || live[i];
     if (!cur) {
-      if (fights) out.push(["info", `第 ${i} 格：还没有分区状态行；保存后服务器按战役补上（${OWN[enemy]}占领、可进入）`]);
-      else out.push(["warn", `第 ${i} 格：没有分区状态行（Status），游戏里不会出这个城市的行动。把「状态」改成「自定」并选敌方归属，或给这颗星开战役`]);
+      if (fights) out.push(["info", uiText`第 ${i} 格：还没有分区状态行；保存后服务器按战役补上（${ownerName(enemy)}占领、可进入）`]);
+      else out.push(["warn", uiText`第 ${i} 格：没有分区状态行（Status），游戏里不会出这个城市的行动。把「状态」改成「自定」并选敌方归属，或给这颗星开战役`]);
     } else if (enemy && cur.owner === 1 && cur.isAvailable !== false) {
-      out.push(["warn", `第 ${i} 格：归属超级地球。官方数据里敌方星上的超级地球城市都是「不可进入」（已解放），一般不出城市行动；要打城市就把归属改成${OWN[enemy]}`]);
+      out.push(["warn", uiText`第 ${i} 格：归属超级地球。官方数据里敌方星上的超级地球城市都是「不可进入」（已解放），一般不出城市行动；要打城市就把归属改成${ownerName(enemy)}`]);
     } else if (cur.isAvailable === false) {
-      out.push(["info", `第 ${i} 格：不可进入，游戏里这个城市不出行动`]);
+      out.push(["info", uiText`第 ${i} 格：不可进入，游戏里这个城市不出行动`]);
     }
     const fl = r.flags ?? regionTpl(r.settingsHash)?.flags ?? 0;
-    if (fl === 1 && enemy !== 3) out.push(["warn", `第 ${i} 格：flags=1。官方只有生化斯坦 8 城和 #158 第 3 格是 1（推断是机器人巨型工厂类分区）；敌人不是机器人时可能不出城市任务，建议把 flags 改成 0（未实测）`]);
-    if (!regionTpl(r.settingsHash)) out.push(["warn", `第 ${i} 格：${r.settingsHash} 不在官方分区目录里，客户端可能没有这个模板（实验）`]);
-    if (seen.has(r.settingsHash)) out.push(["warn", `第 ${i} 格和第 ${seen.get(r.settingsHash)} 格是同一个模板（同名城市）`]);
+    if (fl === 1 && enemy !== 3) out.push(["warn", uiText`第 ${i} 格：flags=1。官方只有生化斯坦 8 城和 #158 第 3 格是 1（推断是机器人巨型工厂类分区）；敌人不是机器人时可能不出城市任务，建议把 flags 改成 0（未实测）`]);
+    if (!regionTpl(r.settingsHash)) out.push(["warn", uiText`第 ${i} 格：${r.settingsHash} 不在官方分区目录里，客户端可能没有这个模板（实验）`]);
+    if (seen.has(r.settingsHash)) out.push(["warn", uiText`第 ${i} 格和第 ${seen.get(r.settingsHash)} 格是同一个模板（同名城市）`]);
     else seen.set(r.settingsHash, i);
   });
   const shared = rDraft.filter((r) => (S.regionCatalog || []).some((c) => c.settingsHash === r.settingsHash && c.planetIndex !== p.index));
-  if (shared.length) out.push(["info", `${shared.length} 个分区借用了别的星的城市模板（同名城市会出现在两颗星上；官方也有先例：BASE CAMP 8 同时在 #53 和 #226）`]);
-  if (rConfigured(p)) out.push(["info", "这颗星的分区来自 config（customPlanets）；「恢复底图分区」可删掉这项设置"]);
-  out.push(["info", "【未验证】游戏是否接受新增 / 搬来的分区、地面上城市出现在哪，需要进游戏实测"]);
+  if (shared.length) out.push(["info", uiText`${shared.length} 个分区借用了别的星的城市模板（同名城市会出现在两颗星上；官方也有先例：BASE CAMP 8 同时在 #53 和 #226）`]);
+  if (rConfigured(p)) out.push(["info", uiText("这颗星的分区来自 config（customPlanets）；「恢复底图分区」可删掉这项设置")]);
+  out.push(["info", uiText("【未验证】游戏是否接受新增 / 搬来的分区、地面上城市出现在哪，需要进游戏实测")]);
   return out;
 }
 function numOrUndef(v) { const t = String(v).trim(); if (t === "") return undefined; const n = Number(t); return Number.isFinite(n) ? n : NaN; }
@@ -1345,9 +1354,9 @@ function renderRegionEditor(p) {
   if (!p) return;
   if (rSel !== p.index || rDraft === null) rInit(p);
   const box = $("rTable"); box.replaceChildren();
-  $("rState").textContent = (rConfigured(p) ? "已自定义" : "底图") + ` · ${rDraft.length} 个分区` + (rDirty() ? " · 未保存" : "");
+  $("rState").textContent = (rConfigured(p) ? uiText("已自定义") : uiText("底图")) + uiText` · ${rDraft.length} 个分区` + (rDirty() ? uiText(" · 未保存") : "");
   const tbl = el("table", { class: "cregion-table rtable" });
-  const hr = el("tr", {}, ...["格", "城市（模板名）", "面板备注", "规格", "maxHealth", "flags", "状态", "归属", "血量", "可进入", "可用度", ""].map((h) => el("th", {}, h)));
+  const hr = el("tr", {}, ...[uiText("格"), uiText("城市（模板名）"), uiText("面板备注"), uiText("规格"), "maxHealth", "flags", uiText("状态"), uiText("归属"), uiText("血量"), uiText("可进入"), uiText("可用度"), ""].map((h) => el("th", {}, h)));
   tbl.append(el("thead", {}, hr));
   const tb = el("tbody", {});
   const live = Object.fromEntries((p.regions || []).map((r) => [r.regionIndex, r]));
@@ -1358,7 +1367,7 @@ function renderRegionEditor(p) {
       ...[3, 2, 1, 0].map((k) => el("option", { value: k, selected: (r.regionSize ?? tpl?.regionSize ?? 2) === k }, regionSizeName(k, SIZE_ZH[k]))));
     const st = r.status;
     const mode = el("select", { onchange: upd((t) => { if (t.value === "keep") delete r.status; else r.status = r.status || { owner: enemyRace(p) || 1, health: r.maxHealth ?? tpl?.maxHealth ?? SIZE_HP[r.regionSize ?? 2], isAvailable: true, availabilityFactor: 1 }; }) },
-      el("option", { value: "keep", selected: !st }, live[i] ? "保留当前" : "不写"), el("option", { value: "set", selected: !!st }, "自定"));
+      el("option", { value: "keep", selected: !st }, live[i] ? uiText("保留当前") : uiText("不写")), el("option", { value: "set", selected: !!st }, uiText("自定")));
     const owner = el("select", { disabled: !st, onchange: upd((t) => { r.status.owner = Number(t.value); }) },
       ...(!st && !live[i] ? [el("option", { value: "", selected: true }, "—")] : []),
       ...[1, 2, 3, 4].map((k) => el("option", { value: k, selected: (st ? st.owner : live[i]?.owner) === k }, ownerName(k))));
@@ -1367,18 +1376,18 @@ function renderRegionEditor(p) {
     const fac = el("input", { type: "number", min: 0, max: 1, step: 0.05, disabled: !st, value: st ? (st.availabilityFactor ?? "") : (live[i]?.availabilityFactor ?? ""), onchange: upd((t) => { const v = numOrUndef(t.value); if (v === undefined) delete r.status.availabilityFactor; else r.status.availabilityFactor = v; }) });
     const mh = el("input", { type: "number", min: 2, step: 1, value: r.maxHealth ?? "", placeholder: String(tpl?.maxHealth ?? SIZE_HP[r.regionSize ?? 2]), onchange: upd((t) => { const v = numOrUndef(t.value); if (v === undefined) delete r.maxHealth; else r.maxHealth = v; }) });
     const fl = el("input", { type: "number", min: 0, step: 1, value: r.flags ?? "", placeholder: String(tpl?.flags ?? 0), onchange: upd((t) => { const v = numOrUndef(t.value); if (v === undefined) delete r.flags; else r.flags = v; }) });
-    const lab = el("input", { maxlength: 120, value: r.label || "", placeholder: "只在面板显示", onchange: upd((t) => { const v = t.value.trim(); if (v) r.label = v; else delete r.label; }) });
+    const lab = el("input", { maxlength: 120, value: r.label || "", placeholder: uiText("只在面板显示"), onchange: upd((t) => { const v = t.value.trim(); if (v) r.label = v; else delete r.label; }) });
     const btns = el("span", { class: "rrow-btns" },
-      el("button", { class: "small", title: "上移", disabled: i === 0, onclick: () => { [rDraft[i - 1], rDraft[i]] = [rDraft[i], rDraft[i - 1]]; renderRegionEditor(p); } }, "↑"),
-      el("button", { class: "small danger", title: "删除这个分区", onclick: () => { rDraft.splice(i, 1); renderRegionEditor(p); } }, "✕"));
-    tb.append(el("tr", {}, el("td", {}, String(i)), el("td", {}, (tpl?.name || "（目录外）") + " ", el("small", { class: "hash" }, String(r.settingsHash))),
+      el("button", { class: "small", title: uiText("上移"), disabled: i === 0, onclick: () => { [rDraft[i - 1], rDraft[i]] = [rDraft[i], rDraft[i - 1]]; renderRegionEditor(p); } }, "↑"),
+      el("button", { class: "small danger", title: uiText("删除这个分区"), onclick: () => { rDraft.splice(i, 1); renderRegionEditor(p); } }, "✕"));
+    tb.append(el("tr", {}, el("td", {}, String(i)), el("td", {}, (tpl?.name || uiText("（目录外）")) + " ", el("small", { class: "hash" }, String(r.settingsHash))),
       el("td", {}, lab), el("td", {}, size), el("td", {}, mh), el("td", {}, fl), el("td", {}, mode), el("td", {}, owner), el("td", {}, hp), el("td", {}, av), el("td", {}, fac), el("td", {}, btns)));
   });
   tbl.append(tb);
-  box.append(rDraft.length ? tbl : el("p", { class: "hint" }, "没有分区。用上面的模板添加，或整颗复制。"));
+  box.append(rDraft.length ? tbl : el("p", { class: "hint" }, uiText("没有分区。用上面的模板添加，或整颗复制。")));
   renderRegionTpl();
   const cp = $("rCopy"), donors = [...new Set((S.regionCatalog || []).map((c) => c.planetIndex))];
-  cp.replaceChildren(...donors.map((i) => { const q = planet(i); const n = (S.regionCatalog || []).filter((c) => c.planetIndex === i); return el("option", { value: i }, `#${i} ${q ? pname(q) : ""} · ${n.length} 个（${[3, 2, 1, 0].map((k) => n.filter((c) => c.regionSize === k).length ? SIZE_ZH[k] + " " + n.filter((c) => c.regionSize === k).length : "").filter(Boolean).join(" / ")}）`); }));
+  cp.replaceChildren(...donors.map((i) => { const q = planet(i); const n = (S.regionCatalog || []).filter((c) => c.planetIndex === i); return el("option", { value: i }, uiText`#${i} ${q ? pname(q) : ""} · ${n.length} 个（${[3, 2, 1, 0].map((k) => n.filter((c) => c.regionSize === k).length ? SIZE_ZH[k] + " " + n.filter((c) => c.regionSize === k).length : "").filter(Boolean).join(" / ")}）`); }));
   const msgs = rChecks(p);
   $("rMsgs").replaceChildren(...msgs.map(([k, m]) => el("li", { class: k }, m)));
   $("btnRegSave").disabled = !rDirty() || msgs.some(([k]) => k === "err");
@@ -1403,7 +1412,7 @@ $("btnRegAdd").addEventListener("click", () => { const c = pickedTpl(), p = regi
 $("btnRegCopy").addEventListener("click", () => { const i = Number($("rCopy").value), p = regionPlanet(); if (!p) return;
   for (const c of (S.regionCatalog || []).filter((x) => x.planetIndex === i).sort((a, b) => a.regionIndex - b.regionIndex)) rDraft.push({ settingsHash: c.settingsHash, regionSize: c.regionSize, maxHealth: c.maxHealth, flags: c.flags, damageMultiplier: c.damageMultiplier });
   renderRegionEditor(p); });
-$("btnRegAddHash").addEventListener("click", () => { const p = regionPlanet(), h = Number($("rHash").value.trim()); if (!p || !Number.isInteger(h) || h <= 0) { toast("settingsHash 要是正整数", true); return; }
+$("btnRegAddHash").addEventListener("click", () => { const p = regionPlanet(), h = Number($("rHash").value.trim()); if (!p || !Number.isInteger(h) || h <= 0) { toast(uiText("settingsHash 要是正整数"), true); return; }
   const k = Number($("rSize").value); rDraft.push({ settingsHash: h, regionSize: k, maxHealth: SIZE_HP[k] }); renderRegionEditor(p); });
 $("btnRegUndo").addEventListener("click", () => { const p = regionPlanet(); if (p) { rDraft = null; renderRegionEditor(p); } });
 async function saveRegions(regions) {
@@ -1411,12 +1420,12 @@ async function saveRegions(regions) {
   try {
     const r = await api("POST", "/planet-regions", { index: p.index, regions });
     rDraft = null;
-    toast(regions === null ? `已恢复 #${p.index} 的底图分区，sequence ${r.sequence}` : `已保存 #${p.index} 的 ${regions.length} 个分区，sequence ${r.sequence}。游戏内效果未经实测。`);
+    toast(regions === null ? uiText`已恢复 #${p.index} 的底图分区，sequence ${r.sequence}` : uiText`已保存 #${p.index} 的 ${regions.length} 个分区，sequence ${r.sequence}。游戏内效果未经实测。`);
     await load(true);
-  } catch (err) { if (err.message !== "401") toast("保存分区失败：" + err.message, true); }
+  } catch (err) { if (err.message !== "401") toast(uiText("保存分区失败：") + localizedServerMessage(err.message), true); }
 }
 $("btnRegSave").addEventListener("click", () => saveRegions(rDraft));
-$("btnRegReset").addEventListener("click", () => { if (confirm("删掉这颗星的分区设置，恢复底图分区？")) saveRegions(null); });
+$("btnRegReset").addEventListener("click", () => { if (confirm(uiText("删掉这颗星的分区设置，恢复底图分区？"))) saveRegions(null); });
 
 // ---------- searchable dropdowns: every <select> opens a type-to-filter list ----------
 // The native <select> stays the source of truth (options are still built by the code above); this only
@@ -1426,7 +1435,7 @@ const combo = (() => {
   let box = null, input = null, listEl = null, cur = null, items = [], rows = [], hi = -1;
   function build() {
     box = el("div", { class: "combo hidden", role: "dialog" });
-    input = el("input", { type: "search", class: "combo-q", placeholder: "输入筛选：名称 / ID / hash…", autocomplete: "off", spellcheck: "false" });
+    input = el("input", { type: "search", class: "combo-q", placeholder: uiText("输入筛选：名称 / ID / hash…"), autocomplete: "off", spellcheck: "false" });
     listEl = el("div", { class: "combo-list", role: "listbox" });
     box.append(input, listEl);
     document.body.append(box);
@@ -1457,11 +1466,11 @@ const combo = (() => {
     items.forEach((it, i) => {
       if (it.g !== lastG) { lastG = it.g; if (it.g) frag.append(el("div", { class: "combo-g" }, it.g)); }
       const row = el("div", { class: "combo-o" + (it.o.selected ? " cur" : "") + (it.o.disabled ? " dis" : ""), role: "option", "data-i": i,
-        onclick: () => pick(i), onmousemove: () => { if (hi !== i) setHi(i); } }, it.o.textContent || "（空）");
+        onclick: () => pick(i), onmousemove: () => { if (hi !== i) setHi(i); } }, it.o.textContent || uiText("（空）"));
       rows.push(row);
       frag.append(row);
     });
-    if (!items.length) frag.append(el("div", { class: "combo-none" }, "没有匹配的选项"));
+    if (!items.length) frag.append(el("div", { class: "combo-none" }, uiText("没有匹配的选项")));
     listEl.replaceChildren(frag);
     const s = items.findIndex((it) => it.o.selected);
     setHi(terms.length ? items.findIndex((it) => !it.o.disabled) : (s >= 0 ? s : 0), true);
@@ -1532,3 +1541,6 @@ const combo = (() => {
   });
   return { open, close, isOpen: () => !!cur };
 })();
+
+applyInterfaceLanguage();
+if (token()) load().then(() => { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); }).catch(() => {});

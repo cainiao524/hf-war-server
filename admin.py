@@ -243,8 +243,8 @@ class Admin:
             return
         if method in ("GET", "HEAD") and path in ("/admin", "/admin/index.html"):
             return self._static(h, "index.html", "text/html; charset=utf-8")
-        if method in ("GET", "HEAD") and path == "/admin/app.js":
-            return self._static(h, "app.js", "application/javascript; charset=utf-8")
+        if method in ("GET", "HEAD") and path in ("/admin/app.js", "/admin/i18n.js", "/admin/messages.js"):
+            return self._static(h, path.rsplit("/", 1)[1], "application/javascript; charset=utf-8")
         if method in ("GET", "HEAD") and path == "/admin/app.css":
             return self._static(h, "app.css", "text/css; charset=utf-8")
         if not path.startswith("/admin/api/"):

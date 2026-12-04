@@ -96,7 +96,8 @@ h3{font-size:14px;margin:18px 0 8px;color:var(--muted);font-weight:600}.count{fo
 .emptyhint{color:var(--faint);margin-top:40px;text-align:center}
 .toast{position:fixed;right:18px;bottom:18px;z-index:5;padding:11px 16px;border-radius:var(--radius-s);max-width:420px;background:var(--glass-strong);border:1px solid var(--glass-border);box-shadow:var(--shadow);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 .toast.bad{border-color:var(--danger);color:var(--danger)}
-.pop{position:fixed;top:70px;right:18px;z-index:6;width:300px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;background:var(--glass-strong)}
+.pop{position:fixed;top:70px;right:18px;z-index:6;width:min(320px,calc(100vw - 36px));padding:14px 16px;display:flex;flex-direction:column;gap:10px;background:var(--glass-strong)}
+.language-setting{justify-content:space-between}
 .pophead{display:flex;justify-content:space-between;align-items:center}
 .seg{display:flex;gap:4px;padding:3px;border-radius:999px;background:var(--field);border:1px solid var(--field-border)}
 .seg button{flex:1;border:0;background:transparent;padding:5px 8px}.seg button.on{background:var(--accent);color:var(--accent-ink)}
@@ -274,7 +275,7 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb
 :root[data-style=mot] .warn::before,:root[data-style=mot] .medalnote::before,:root[data-style=mot] .cmsgs li.warn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:10px;background:var(--hazard)}
 :root[data-style=mot] .cmsgs li{border-radius:0}
 :root[data-style=mot] .cmsgs li.err{background:var(--err-bg);color:var(--danger);border:1px solid var(--danger);font-weight:600}
-:root[data-style=mot] .cmsgs li.err::before{content:"✖ 错误 ";font-weight:800}
+:root[data-style=mot] .cmsgs li.err::before{content:"✖ ";font-weight:800}
 :root[data-style=mot] .cmsgs li.info{background:#141417;border-left:3px solid #6b6b73;color:var(--text)}
 :root[data-style=mot] .kbadge.inferred{border-color:var(--risk);background:var(--risk-bg);color:var(--risk)}
 :root[data-style=mot] .count.full,:root[data-style=mot] .err,:root[data-style=mot] .bad{color:var(--danger)}
