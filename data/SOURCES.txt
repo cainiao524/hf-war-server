@@ -17,6 +17,13 @@ galactic-war-effects.json
   25 official type 40/71 subfaction definitions. Fallback only: used for an id the
   official file lacks (none on 2026-12-01).
 
+game-names.json
+  Matching Simplified Chinese, Traditional Chinese and English strings from game build 25480438.
+  Planets, sectors, regions and terrain names match the bundled catalogues by exact English text.
+  Effects match by nameHash or by existing matched game aliases. The raw game title is retained separately.
+  Rebuild with tools/build_game_names.py and the three extracted language dumps.
+  effectLabels holds editor labels, including the reported special BGM for effect 1408.
+
 effects-catalog-zh.csv
   Lookup table (id, effectType, zh/en names, search aliases, live planets, verification notes).
   effectType / hashes / valueTypes / values: official API, verified 2026-12-01.

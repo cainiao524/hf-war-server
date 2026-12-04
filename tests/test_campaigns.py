@@ -50,7 +50,7 @@ def make_data_dir(tmp: Path) -> Path:
     (data / "official").mkdir(parents=True)
     shutil.copy(ROOT / "data" / "war-data.json", data / "war-data.json")
     shutil.copy(ROOT / "data" / "official" / "galactic-war-effects.json", data / "official" / "galactic-war-effects.json")
-    for name in ("effects-catalog-zh.csv", "planet-names.json", "planet-region-names.json", "terrains.json"):
+    for name in ("effects-catalog-zh.csv", "game-names.json", "planet-names.json", "planet-region-names.json", "terrains.json"):
         if (ROOT / "data" / name).is_file():
             shutil.copy(ROOT / "data" / name, data / name)
     (data / "official" / "status.json").write_text(json.dumps(STATUS), encoding="utf-8")

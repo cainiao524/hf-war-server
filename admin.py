@@ -119,7 +119,15 @@ def _int_or(v: object, default: int) -> int:
         return default
 
 
-def load_catalog(data_dir: Path, definitions: dict[int, dict]) -> list[dict]:
+def localized_names(row: dict, zh: str = "", en: str = "") -> dict:
+    return {lang: value for lang, value in (
+        ("zh-CN", row.get("zh-CN") or zh),
+        ("zh-TW", row.get("zh-TW")),
+        ("en", row.get("en") or en),
+    ) if value}
+
+
+def load_catalog(data_dir: Path, definitions: dict[int, dict], game_names: dict | None = None) -> list[dict]:
     names: dict[int, dict] = {}
     path = data_dir / "effects-catalog-zh.csv"
     if path.is_file():
@@ -129,6 +137,9 @@ def load_catalog(data_dir: Path, definitions: dict[int, dict]) -> list[dict]:
                     names[int(r["id"])] = r
                 except (KeyError, ValueError):
                     continue
+    titles = (game_names or {}).get("effects", {})
+    labels = (game_names or {}).get("effectLabels", {})
+    shared = Counter(t["en"].casefold() for t in titles.values())
     out = []
     for eid, d in definitions.items():
         r = names.get(eid, {})
@@ -141,6 +152,12 @@ def load_catalog(data_dir: Path, definitions: dict[int, dict]) -> list[dict]:
             # a pair stays together, map tag (type 40) before its presence / icon (type 71)
             extra = {"race": race, "groupSort": f"{VARIANT_GROUP} {VARIANT_RACES.index(race)}",
                      "sort": min(eid, partner) * 10 + (0 if d.get("effectType") == 40 else 1)}
+        zh, en = r.get("name_zh") or f"效果 #{eid}", r.get("name_en") or ""
+        same_title = str(d.get("nameHash")) == r.get("nameHash")
+        title = localized_names(titles.get(str(eid), {}) if same_title else {})
+        # A shared game title such as WEAPONS EXPERIMENTATION does not
+        # identify the specific reward. Keep the catalogue's detailed label.
+        tw = title.get("zh-TW") if title and shared[title["en"].casefold()] == 1 else None
         out.append({
             "id": eid,
             "type": d.get("effectType"),
@@ -148,8 +165,10 @@ def load_catalog(data_dir: Path, definitions: dict[int, dict]) -> list[dict]:
             "values": d.get("values"),
             "group": group,
             **extra,
-            "zh": r.get("name_zh") or f"效果 #{eid}",
-            "en": r.get("name_en") or "",
+            "zh": zh,
+            "en": en,
+            "names": localized_names({"zh-TW": tw} | (labels.get(str(eid), {}) if same_title else {}), zh, en),
+            "gameTitle": title,
             "community": r.get("community_name") or "",
             "aliases": r.get("aliases") or "",
             "custom": eid >= 90000,
@@ -194,7 +213,16 @@ class Admin:
         self.auth = AdminAuth()
         self.planet_names = load_planet_names(war.data_dir)
         self.region_names = load_region_names(war.data_dir)
+        names_file = war.data_dir / "game-names.json"
+        self.game_names = json.loads(names_file.read_text(encoding="utf-8")) if names_file.is_file() else {}
         self.terrains = customplanets.load_terrains(war.data_dir)
+        for terrain in self.terrains["hidden"]:
+            match = self.game_names.get("terrains", {}).get(str(terrain["settingsHash"]), {})
+            terrain["names"] = localized_names(match, terrain.get("zh", ""), terrain.get("name", ""))
+        for index, terrain in self.terrains["indexed"].items():
+            legacy = self.planet_names.get(index, {})
+            match = self.game_names.get("planets", {}).get(str(index), {})
+            terrain["names"] = localized_names(match, legacy.get("zh", ""), legacy.get("en", ""))
         self.write_lock = threading.RLock()
         from ai_api import AgentAPI
         self.agent_api = AgentAPI(self)
@@ -382,6 +410,7 @@ class Admin:
                     "size": named.get("size") or REGION_SIZE_EN.get(size, ""),
                     "sizeZh": REGION_SIZE_ZH.get(size, ""),
                     "name": named.get("en") or "",
+                    "names": localized_names(self.game_names.get("regions", {}).get(str(hid), {}), en=named.get("en") or ""),
                     "maxHealth": r.get("maxHealth"),
                     "flags": r.get("flags"),
                     "damageMultiplier": r.get("damageMultiplier"),
@@ -408,11 +437,16 @@ class Admin:
                 "index": i,
                 "zh": names.get("zh", "") or ((cust or {}).get("label") or ""),
                 "en": names.get("en", f"#{i}"),
+                "names": localized_names(self.game_names.get("planets", {}).get(str(i), {}),
+                                         names.get("zh") or (cust or {}).get("label", ""),
+                                         names.get("en") or (cust or {}).get("label") or f"#{i}"),
                 "settingsHash": p.get("settingsHash"),
                 "sectorId": p.get("sector"),
                 "custom": cust,
                 "atOrigin": i != 0 and pos.get("x") == 0 and pos.get("y") == 0,
                 "sector": names.get("sector", ""),
+                "sectorNames": localized_names(self.game_names.get("sectors", {}).get(names.get("sector"), {}),
+                                               en=names.get("sector", "")),
                 "biome": names.get("biome", ""),
                 "terrain": (terrain_by_hash.get(p.get("settingsHash")) or {}).get("setup", ""),
                 "terrainHidden": p.get("settingsHash") in hidden_hashes,
@@ -452,7 +486,9 @@ class Admin:
             "campaignTypes": camp.CAMPAIGN_TYPES,
             "liberationRace": self.war._liberation_race_style(),
             "owners": OWNERS,
-            "effects": load_catalog(self.war.data_dir, self.war.definitions),
+            "effects": load_catalog(self.war.data_dir, self.war.definitions, self.game_names),
+            "gameTerms": self.game_names.get("terms", {}),
+            "gameNameBuild": self.game_names.get("gameBuild"),
             "planets": planets,
             "customPlanets": copy.deepcopy(self.war.config.get("customPlanets") or []),
             "customNotes": {str(k): v for k, v in self.war.campaign_notes.items()
@@ -797,10 +833,14 @@ class Admin:
             pn = self.planet_names.get(r.get("planetIndex"), {})
             out.append({"settingsHash": r["settingsHash"], "planetIndex": r.get("planetIndex"),
                         "planetZh": pn.get("zh", ""), "planetEn": pn.get("en", ""),
+                        "planetNames": localized_names(self.game_names.get("planets", {}).get(str(r.get("planetIndex")), {}),
+                                                       pn.get("zh", ""), pn.get("en", "")),
                         "regionIndex": r.get("regionIndex"), "regionSize": r.get("regionSize"),
                         "sizeZh": REGION_SIZE_ZH.get(r.get("regionSize"), ""), "maxHealth": r.get("maxHealth"),
                         "flags": r.get("flags"), "damageMultiplier": r.get("damageMultiplier"),
-                        "name": named.get("en") or ""})
+                        "name": named.get("en") or "",
+                        "names": localized_names(self.game_names.get("regions", {}).get(str(r["settingsHash"]), {}),
+                                                 en=named.get("en") or "")})
         return out
 
     def restart_defense(self, body: dict) -> tuple[int, dict]:

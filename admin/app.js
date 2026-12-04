@@ -7,7 +7,6 @@ let effById = new Map(); // id -> effect
 let sel = null;          // selected planet index
 let draft = null;        // {owner, effects[], camp} unsaved edit of the selected planet
 const CTYPE = { 0: "标准解放", 3: "城市分区", 4: "防守" };
-const CBADGE = { 0: "⚔ 解放", 3: "🏙 城市", 4: "🛡 防守" };
 let tab = "list";
 let oSel = null;       // selected assignment id32, or "new"
 let oDraft = null;     // unsaved order being edited
@@ -15,6 +14,12 @@ const moves = new Map(); // planet index -> {x, y}: unsaved map positions
 let xSel = null;         // selected customPlanets index, or "new"
 let xDraft = null;       // unsaved custom planet entry
 let xOrig = null;        // JSON of the entry as loaded (dirty check)
+const NAME_LANGUAGES = ["zh-CN", "zh-TW", "en"];
+let nameLanguage = "zh-CN";
+try {
+  const saved = localStorage.getItem("hfwarNameLanguage");
+  if (NAME_LANGUAGES.includes(saved)) nameLanguage = saved;
+} catch (_) { /* Storage can be unavailable. */ }
 
 
 function el(tag, attrs, ...kids) {
@@ -80,12 +85,38 @@ async function load(keepSel, preservePlanetDraft = false) {
     xDraft = found ? JSON.parse(JSON.stringify(found)) : null; xOrig = found ? JSON.stringify(found) : null;
     if (!xDraft) xSel = null;
   } else if (!keepSel) { xSel = null; xDraft = null; xOrig = null; }
-  renderList(); renderMap(); renderEditor(); renderOrders(); renderCustom();
+  applyNameLanguage();
 }
 function fmtTime(iso) { try { return new Date(iso).toLocaleString("zh-CN", { hour12: false }) + "（本机时区）"; } catch (_) { return iso; } }
 function planet(i) { return S.planets.find((p) => p.index === i); }
 function modified(p) { return p.configured; }
-function pname(p) { return p.zh ? `${p.zh} ${p.en}` : p.en; }
+function displayName(names, fallback = "") {
+  return names?.[nameLanguage] || fallback;
+}
+function pname(p) { return displayName(p.names, nameLanguage === "en" ? p.en : (p.zh || p.en)); }
+function term(key, fallback) { return displayName(S?.gameTerms?.[key], fallback); }
+function ownerName(id) { return term({1: "superEarth", 2: "terminids", 3: "automatons", 4: "illuminate"}[id], OWN[id] || ""); }
+function campaignName(id) { return term({0: "liberation", 3: "city", 4: "defense"}[id], CTYPE[id] || "类型 " + id); }
+function regionSizeName(id, fallback) { return term(["settlement", "town", "city", "megaCity"][id], fallback); }
+function effectName(e) {
+  return displayName(e.names, nameLanguage === "en" ? (e.en || e.zh) : (e.zh || e.en));
+}
+function applyNameLanguage() {
+  $("nameLanguage").value = nameLanguage;
+  for (const node of document.querySelectorAll("[data-game-term]")) {
+    const {gameTerm, gameFallback} = node.dataset;
+    node.textContent = term(gameTerm, gameFallback);
+    node.lang = S?.gameTerms?.[gameTerm]?.[nameLanguage] ? nameLanguage : "zh-CN";
+  }
+  if (!S) return;
+  renderList(); renderMap(); renderEditor(); renderOrders(); renderCustom();
+}
+$("nameLanguage").addEventListener("change", (event) => {
+  nameLanguage = event.target.value;
+  try { localStorage.setItem("hfwarNameLanguage", nameLanguage); } catch (_) { /* Optional preference. */ }
+  applyNameLanguage();
+});
+$("nameLanguage").value = nameLanguage;
 
 // ---------- list ----------
 function filtered() {
@@ -98,7 +129,8 @@ function filtered() {
     if (!q) return true;
     if (q === "原点" || q === "origin") return p.atOrigin;
     if (q === "自创" || q === "custom") return !!p.custom;
-    return String(p.index) === q || p.zh.toLowerCase().includes(q) || p.en.toLowerCase().includes(q) || p.sector.toLowerCase().includes(q);
+    return String(p.index) === q || [p.zh, p.en, p.sector, ...Object.values(p.names || {}), ...Object.values(p.sectorNames || {})]
+      .some((name) => name.toLowerCase().includes(q));
   });
 }
 function renderList() {
@@ -106,12 +138,12 @@ function renderList() {
   for (const p of filtered()) {
     box.append(el("div", { class: "prow" + (p.index === sel ? " sel" : "") + (modified(p) ? " mod" : ""), onclick: () => pick(p.index) },
       el("span", { class: "idx" }, "#" + p.index),
-      el("span", { class: "pn" }, p.zh || p.en, el("small", {}, p.zh ? p.en : ""),
-        p.campaign ? el("span", { class: "cbadge t" + p.campaignType, title: campTitle(p) }, CBADGE[p.campaignType] || "⚔ 战役") : null,
+      el("span", { class: "pn" }, pname(p), el("small", {}, nameLanguage !== "en" && pname(p).toLowerCase() !== p.en.toLowerCase() ? p.en : ""),
+        p.campaign ? el("span", { class: "cbadge t" + p.campaignType, title: campTitle(p) }, campaignName(p.campaignType)) : null,
         p.custom ? el("span", { class: "kbadge", title: "config customPlanets" }, p.custom.mode === "override" ? "覆盖" : "自创") : null,
         p.atOrigin ? el("span", { class: "kbadge inferred", title: "坐标 (0,0)，星图上和超级地球重叠" }, "原点") : null,
         moves.has(p.index) ? el("span", { class: "kbadge inferred" }, "坐标未保存") : null),
-      el("span", { class: "own o" + p.owner }, OWN[p.owner] || p.owner),
+      el("span", { class: "own o" + p.owner }, ownerName(p.owner) || p.owner),
       el("span", { class: "ec" }, p.effects.length ? p.effects.length + " 效果" : "")));
   }
 }
@@ -177,7 +209,7 @@ function renderMap() {
     });
     c.addEventListener("click", () => { if (!dragging || !dragging.moved) pick(p.index); });
     const t = document.createElementNS(NS, "title");
-    t.textContent = `#${p.index} ${pname(p)} · ${OWN[p.owner] || ""} · ${p.effects.length} 效果 · (${pos.x}, ${pos.y})` + (atOrigin ? " · 实际坐标在原点 (0,0)，这里为了看得见画在旁边" : "") + (moves.has(p.index) ? " · 未保存的新位置" : "");
+    t.textContent = `#${p.index} ${pname(p)} · ${ownerName(p.owner)} · ${p.effects.length} 效果 · (${pos.x}, ${pos.y})` + (atOrigin ? " · 实际坐标在原点 (0,0)，这里为了看得见画在旁边" : "") + (moves.has(p.index) ? " · 未保存的新位置" : "");
     c.append(t); svg.append(c);
   }
   renderPosBar();
@@ -280,7 +312,7 @@ function campFrom(p) {
 }
 function freshDraft(p) { return { owner: p.owner, effects: [...p.effects], camp: campFrom(p) }; }
 function campTitle(p) {
-  return p.campaigns.map((c) => `${CTYPE[c.type] || "类型 " + c.type} · 阵营 ${OWN[c.race] || c.race} · ${c.count} 任务 · id ${c.id}`).join("\n");
+  return p.campaigns.map((c) => `${campaignName(c.type)} · 阵营 ${ownerName(c.race) || c.race} · ${c.count} 任务 · id ${c.id}`).join("\n");
 }
 function fmtLeft(sec) { const h = sec / 3600; return h >= 1 ? h.toFixed(1) + " 小时" : Math.round(sec / 60) + " 分钟"; }
 function intIn(v, lo, hi) { return Number.isInteger(v) && v >= lo && v <= hi; }
@@ -333,12 +365,12 @@ function renderOfficialRegions(p) {
     const s = live[d.regionIndex];
     const tr = document.createElement("tr");
     const note = p.custom && Array.isArray(p.custom.regions) ? (p.custom.regions[d.regionIndex] || {}).label : "";
-    tr.append(el("td", {}, (d.name || "（未知名）") + (note ? `（${note}）` : "")));
+    tr.append(el("td", {}, (displayName(d.names, d.name) || "（未知名）") + (note ? `（${note}）` : "")));
     tr.append(el("td", {}, String(d.regionIndex)));
-    tr.append(el("td", {}, d.sizeZh || d.size || (d.regionSize == null ? "—" : "规格 " + d.regionSize)));
+    tr.append(el("td", {}, regionSizeName(d.regionSize, d.sizeZh || d.size || (d.regionSize == null ? "—" : "规格 " + d.regionSize))));
     tr.append(el("td", { class: "hash" }, d.settingsHash == null ? "—" : String(d.settingsHash)));
     tr.append(el("td", {}, d.flags == null ? "—" : String(d.flags)));
-    tr.append(el("td", {}, s ? (OWN[s.owner] || String(s.owner)) : "（尚未写入 Status）"));
+    tr.append(el("td", {}, s ? (ownerName(s.owner) || String(s.owner)) : "（尚未写入 Status）"));
     tr.append(el("td", {}, s && s.health != null ? Number(s.health).toLocaleString() : "—"));
     tr.append(el("td", {}, s ? (s.isAvailable ? "是" : "否") : "—"));
     tr.append(el("td", {}, s && s.availabilityFactor != null ? String(s.availabilityFactor) : "—"));
@@ -366,7 +398,7 @@ function renderCamp(p) {
     for (const x of opts) src.append(el("option", { value: x.index, selected: x.index === c.src }, `#${x.index} ${pname(x)}${near.has(x.index) ? "（相邻）" : ""}`));
     if (c.src >= 0 && !opts.some((x) => x.index === c.src)) src.append(el("option", { value: c.src, selected: true }, `#${c.src}（归属不符）`));
   }
-  const live = p.campaigns.length ? p.campaigns.map((x) => `当前：${CTYPE[x.type] || "类型 " + x.type} · ${OWN[x.race] || x.race} · ${x.count} 任务`).join("；") : "当前无战役";
+  const live = p.campaigns.length ? p.campaigns.map((x) => `当前：${campaignName(x.type)} · ${ownerName(x.race) || x.race} · ${x.count} 任务`).join("；") : "当前无战役";
   $("cLive").textContent = live + (p.defense ? ` · 防守剩 ${fmtLeft(p.defense.left)}（来源 ${p.defense.sources.map((s) => "#" + s).join(",") || "?"}）` : "");
   $("btnRestart").classList.toggle("hidden", !(c.type === 4 && p.defenseState));
   renderOfficialRegions(p);
@@ -452,16 +484,16 @@ function renderEditor() {
   $("orderEmpty").classList.add("hidden"); $("orderEditor").classList.add("hidden");
   if (!p) return;
   $("pName").textContent = `#${p.index} ${pname(p)}`;
-  $("pMeta").textContent = `星区 ${p.sector || "?"} · 地貌 ${p.biome || "?"}${p.terrain ? " · 地形 " + p.terrain : ""}${p.terrainHidden ? "（隐藏地形）" : ""} · 底图归属 ${OWN[p.baseOwner] || p.baseOwner} · ${p.campaign ? "有战役" : "无战役（不出任务）"}${p.configured ? " · 已在 config.json 里修改" : ""}`;
+  $("pMeta").textContent = `${term("sector", "星区")} ${displayName(p.sectorNames, p.sector) || "?"} · 地貌 ${p.biome || "?"}${p.terrain ? " · 地形 " + p.terrain : ""}${p.terrainHidden ? "（隐藏地形）" : ""} · 底图归属 ${ownerName(p.baseOwner) || p.baseOwner} · ${p.campaign ? "有战役" : "无战役（不出任务）"}${p.configured ? " · 已在 config.json 里修改" : ""}`;
   const so = $("pOwner"); so.replaceChildren();
-  for (const k of [1, 2, 3, 4]) so.append(el("option", { value: k, selected: draft.owner === k }, OWN[k] + (k === p.baseOwner ? "（底图）" : "")));
+  for (const k of [1, 2, 3, 4]) so.append(el("option", { value: k, selected: draft.owner === k }, ownerName(k) + (k === p.baseOwner ? "（底图）" : "")));
   $("pOwnerHint").textContent = draft.owner !== 1 && !draft.camp.on && !p.campaign ? "改成敌方后，服务器会自动加一条标准解放战役" : "";
   const chips = $("pEffects"); chips.replaceChildren();
   for (const id of draft.effects) {
     const e = effById.get(id) || { zh: "未定义 #" + id, type: "?" };
     const isBase = p.baseEffects.includes(id);
     chips.append(el("span", { class: "chip " + (isBase ? "base" : "add"), title: `${e.en || ""} ${e.community ? "· " + e.community : ""} · valueTypes ${JSON.stringify(e.valueTypes)} values ${JSON.stringify(e.values)}${isBase ? " · 底图原有" : " · 新增"}` },
-      el("b", {}, id), e.zh, el("b", {}, "t" + e.type),
+      el("b", {}, id), effectName(e), el("b", {}, "t" + e.type),
       el("button", { class: "ghost", title: "移除这条", onclick: () => {
         const ix = draft.effects.indexOf(id);
         if (ix >= 0) draft.effects.splice(ix, 1);
@@ -507,7 +539,7 @@ function groupMatches(e, g) { return !g || (g.endsWith("*") ? e.group.startsWith
 function effectMatches(e, q) {
   if (!q) return true;
   if (/^\d+$/.test(q) && String(e.id).startsWith(q)) return true;
-  return [e.zh, e.en, e.community, e.group, e.aliases].join(" ").toLowerCase().includes(q);
+  return [e.zh, e.en, e.community, e.group, e.aliases, ...Object.values(e.names || {}), ...Object.values(e.gameTitle || {})].join(" ").toLowerCase().includes(q);
 }
 function fillPickerFilters() {
   const g = $("eGroup"), t = $("eType"), gv = g.value, tv = t.value;
@@ -534,7 +566,9 @@ function renderPicker() {
     box.append(el("div", { class: "ghead" }, `${grp} · ${list.length}`));
     for (const e of list) {
       const has = draft.effects.includes(e.id);
-      box.append(el("div", { class: "erow" + (has ? " has" : ""), title: `valueTypes ${JSON.stringify(e.valueTypes)} values ${JSON.stringify(e.values)}`,
+      const title = displayName(e.gameTitle);
+      const values = `valueTypes ${JSON.stringify(e.valueTypes)} values ${JSON.stringify(e.values)}`;
+      box.append(el("div", { class: "erow" + (has ? " has" : ""), title: title ? `${title} · ${values}` : values,
         onclick: () => {
           if (has) return;
           draft.effects.push(e.id);
@@ -542,7 +576,7 @@ function renderPicker() {
           if (mate !== null && !draft.effects.includes(mate)) toast(`#${e.id} 通常和 #${mate} 成对。不会自动添加，需要的话请点「补上缺失的配对」。`);
           renderEditor(); } },
         el("span", { class: "idx" }, e.id), el("span", { class: "etype" }, "t" + e.type),
-        el("span", {}, e.zh, el("small", {}, " " + (e.en || ""))), el("span", {})));
+        el("span", {}, effectName(e), el("small", {}, nameLanguage !== "en" && e.en ? " " + e.en : "")), el("span", {})));
     }
   }
   if (!rows.length) box.append(el("div", { class: "emptyhint" }, "没有匹配的效果"));
@@ -664,6 +698,7 @@ const RACES = [{v:0,n:"任意阵营"},{v:2,n:"虫族"},{v:3,n:"机器人"},{v:4,
 
 function orderKinds() { return (S.orders && S.orders.kinds) || []; }
 function kindMeta(id) { return orderKinds().find((k) => k.id === id) || orderKinds()[0] || {id:"major", zh:"重要指令", title_zh:"重要指令", title_en:"MAJOR ORDER", inferred:false, default_hours:72, default_medals:40, briefing:true}; }
+function orderKindName(kind) { return kind.id === "major" ? term("majorOrder", kind.zh) : (nameLanguage === "en" ? kind.title_en : kind.zh); }
 function orderById(id) { return (S.orders.assignments || []).find((a) => a.id32 === id); }
 function showRightPane() {
   const onOrders = tab === "orders" || tab === "custom";
@@ -761,7 +796,7 @@ function renderOrders() {
     const s = a.setting || {};
     const line = el("div", { class: "orow" + (oSel === a.id32 ? " sel" : "") + (a._expired ? " expired" : ""), onclick: () => pickOrder(a.id32) },
       el("div", {},
-        el("span", { class: "kbadge" + (k.inferred ? " inferred" : "") }, k.zh + (k.inferred ? " · 推断" : "")),
+        el("span", { class: "kbadge" + (k.inferred ? " inferred" : "") }, orderKindName(k) + (k.inferred ? " · 推断" : "")),
         el("span", { class: "otitle" }, s.overrideTitle || ("#" + a.id32)),
         el("small", {}, `id32 ${a.id32} · ${a._expired ? "已到期" : (left != null ? "剩余 " + fmtLeft(left) : "")} · ${(s.tasks||[]).length} 个任务`)),
       el("span", { class: "hint" }, a._briefing ? "简报" : "")
@@ -798,11 +833,9 @@ function renderOrderEditor() {
   if (tab !== "orders" || !oDraft) return;
   const d = oDraft, k = kindMeta(d._kind);
   $("oName").textContent = oSel === "new" ? "新建指令" : (d.title || ("指令 #" + d.id32));
-  $("oMeta").textContent = k.zh + (k.inferred ? "（格式为推断，尚未用官方 JSON 核实）" : "（标题与 type 已用官方样本核实）") + (d.id32 ? " · id32 " + d.id32 : "");
+  $("oMeta").textContent = orderKindName(k) + (k.inferred ? "（格式为推断，尚未用官方 JSON 核实）" : "（标题与 type 已用官方样本核实）") + (d.id32 ? " · id32 " + d.id32 : "");
   const selKind = $("oKind");
-  if (!selKind.options.length) {
-    for (const m of orderKinds()) selKind.append(el("option", { value: m.id }, m.zh + (m.inferred ? "（推断）" : "")));
-  }
+  selKind.replaceChildren(...orderKinds().map((m) => el("option", { value: m.id }, orderKindName(m) + (m.inferred ? "（推断）" : ""))));
   selKind.value = d._kind;
   $("oLang").value = d._lang;
   $("oTitle").value = d.title;
@@ -838,7 +871,7 @@ function taskRow(t, i) {
   if (t.tmpl === "defend") {
     row.append(el("label", {}, "成功次数", el("input", { type: "number", min: 1, max: 1000000, value: t.goal || 1, oninput: (e) => { t.goal = Number(e.target.value); } })));
     const race = el("select", { onchange: (e) => { t.race = Number(e.target.value); } });
-    for (const r of RACES) race.append(el("option", { value: r.v, selected: Number(t.race||0) === r.v }, r.n));
+    for (const r of RACES) race.append(el("option", { value: r.v, selected: Number(t.race||0) === r.v }, ownerName(r.v) || r.n));
     row.append(el("label", {}, "阵营", race));
     const ps = el("select", { onchange: (e) => { t.planet = e.target.value === "" ? 0 : Number(e.target.value); } });
     ps.append(...planetOptions(t.planet));
@@ -847,7 +880,7 @@ function taskRow(t, i) {
   if (t.tmpl === "kill") {
     row.append(el("label", {}, "击杀数量", el("input", { type: "number", min: 1, max: 1000000000, value: t.goal || 1, oninput: (e) => { t.goal = Number(e.target.value); } })));
     const race = el("select", { onchange: (e) => { t.race = Number(e.target.value); } });
-    for (const r of RACES) race.append(el("option", { value: r.v, selected: Number(t.race||0) === r.v }, r.n));
+    for (const r of RACES) race.append(el("option", { value: r.v, selected: Number(t.race||0) === r.v }, ownerName(r.v) || r.n));
     row.append(el("label", {}, "阵营", race));
     row.append(el("label", {}, "武器 id32（0=不限）", el("input", { type: "number", min: 0, value: t.weapon || 0, oninput: (e) => { t.weapon = Number(e.target.value); } })));
   }
@@ -1054,7 +1087,7 @@ function regionInfo(h) {
   return { short: `分区 ${r.count}（${parts.join(" / ")}）`, long: `城市分区：${r.count} 个（${parts.join("、")}），来自底图 WarInfo 里 #${r.planet} 的 planetRegions；换地形不会带上分区，要用「复制城市分区自 ${r.planet}」` };
 }
 function terrainLabel(t) {
-  const nm = t.zh ? `${t.zh} · ${t.name || ""} · ${t.debug}` : (t.name || "（无名）") + " · " + t.debug;
+  const nm = (displayName(t.names, nameLanguage === "en" ? t.name : t.zh || t.name) || "（无名）") + " · " + t.debug;
   return `${nm} · ${t.setup}${t.region ? " / " + regionZh(t.region) : ""} · ${regionInfo(t.settingsHash).short} · ${t.settingsHash}`;
 }
 function terrainDesc(h) {
@@ -1170,7 +1203,7 @@ function renderTerrainSelect() {
   const groups = new Map();
   for (const t of hiddenTerrains()) {
     const g = t.kind === "unused" ? `${TERRAIN_GROUP.unused} · ${regionZh(t.region)}` : (TERRAIN_GROUP[t.kind] || TERRAIN_GROUP.template);
-    const label = terrainLabel(t) + " " + (t.group || "") + (t.group === "tutorial" ? " 火星 mars" : "") + " 隐藏";
+    const label = [terrainLabel(t), t.name, t.zh, ...Object.values(t.names || {}), t.group].join(" ") + (t.group === "tutorial" ? " 火星 mars" : "") + " 隐藏";
     if (!ok(label, t.settingsHash)) continue;
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g).push(el("option", { value: t.settingsHash, selected: t.settingsHash === d.settingsHash }, terrainLabel(t)));
@@ -1180,7 +1213,7 @@ function renderTerrainSelect() {
   const hid = new Set(hiddenTerrains().map((t) => t.settingsHash));
   const seen = new Set();
   const donors = S.planets.filter((q) => q.settingsHash && !hid.has(q.settingsHash) && !seen.has(q.settingsHash) && seen.add(q.settingsHash))
-    .map((q) => [q, `#${q.index} ${pname(q)} · ${q.terrain || q.biome || "?"} · ${regionInfo(q.settingsHash).short} · ${q.settingsHash}`]).filter(([q, l]) => ok(l, q.settingsHash));
+    .map((q) => [q, `#${q.index} ${pname(q)} · ${q.terrain || q.biome || "?"} · ${regionInfo(q.settingsHash).short} · ${q.settingsHash}`]).filter(([q, l]) => ok([l, q.zh, q.en, ...Object.values(q.names || {})].join(" "), q.settingsHash));
   if (donors.length) ps.append(el("optgroup", { label: `现有星球的地形（${donors.length}）` }, ...donors.map(([q, l]) => el("option", { value: q.settingsHash, selected: q.settingsHash === d.settingsHash && !hid.has(d.settingsHash) }, l))));
   $("xPresetFilter").title = f ? `筛出隐藏地形 ${n} 条、现有星球 ${donors.length} 颗` : `隐藏地形 ${hid.size} 条`;
 }
@@ -1259,7 +1292,7 @@ function rInit(p) {
 }
 function tplLabel(c) {
   const pl = planet(c.planetIndex);
-  return `${c.name || "（未知名）"} · ${c.sizeZh || "规格 " + c.regionSize} · 血量 ${Number(c.maxHealth).toLocaleString()}${c.flags ? " · flags " + c.flags : ""} · 来自 #${c.planetIndex} ${pl ? pname(pl) : ""} 第 ${c.regionIndex} 格 · ${c.settingsHash}`;
+  return `${displayName(c.names, c.name) || "（未知名）"} · ${regionSizeName(c.regionSize, c.sizeZh || "规格 " + c.regionSize)} · 血量 ${Number(c.maxHealth).toLocaleString()}${c.flags ? " · flags " + c.flags : ""} · 来自 #${c.planetIndex} ${pl ? pname(pl) : ""} 第 ${c.regionIndex} 格 · ${c.settingsHash}`;
 }
 // The enemy race a planet is fought against (owner, else its campaign / campaign config), 0 = none.
 function enemyRace(p) {
@@ -1322,13 +1355,13 @@ function renderRegionEditor(p) {
     const tpl = regionTpl(r.settingsHash);
     const upd = (fn) => (e) => { fn(e.target); renderRegionEditor(p); };
     const size = el("select", { onchange: upd((t) => { r.regionSize = Number(t.value); }) },
-      ...[3, 2, 1, 0].map((k) => el("option", { value: k, selected: (r.regionSize ?? tpl?.regionSize ?? 2) === k }, SIZE_ZH[k])));
+      ...[3, 2, 1, 0].map((k) => el("option", { value: k, selected: (r.regionSize ?? tpl?.regionSize ?? 2) === k }, regionSizeName(k, SIZE_ZH[k]))));
     const st = r.status;
     const mode = el("select", { onchange: upd((t) => { if (t.value === "keep") delete r.status; else r.status = r.status || { owner: enemyRace(p) || 1, health: r.maxHealth ?? tpl?.maxHealth ?? SIZE_HP[r.regionSize ?? 2], isAvailable: true, availabilityFactor: 1 }; }) },
       el("option", { value: "keep", selected: !st }, live[i] ? "保留当前" : "不写"), el("option", { value: "set", selected: !!st }, "自定"));
     const owner = el("select", { disabled: !st, onchange: upd((t) => { r.status.owner = Number(t.value); }) },
       ...(!st && !live[i] ? [el("option", { value: "", selected: true }, "—")] : []),
-      ...[1, 2, 3, 4].map((k) => el("option", { value: k, selected: (st ? st.owner : live[i]?.owner) === k }, OWN[k])));
+      ...[1, 2, 3, 4].map((k) => el("option", { value: k, selected: (st ? st.owner : live[i]?.owner) === k }, ownerName(k))));
     const hp = el("input", { type: "number", min: 0, step: 1, disabled: !st, value: st ? (st.health ?? "") : (live[i]?.health ?? ""), onchange: upd((t) => { const v = numOrUndef(t.value); if (v === undefined) delete r.status.health; else r.status.health = v; }) });
     const av = el("input", { type: "checkbox", disabled: !st, checked: st ? st.isAvailable !== false : !!live[i]?.isAvailable, onchange: upd((t) => { r.status.isAvailable = t.checked; }) });
     const fac = el("input", { type: "number", min: 0, max: 1, step: 0.05, disabled: !st, value: st ? (st.availabilityFactor ?? "") : (live[i]?.availabilityFactor ?? ""), onchange: upd((t) => { const v = numOrUndef(t.value); if (v === undefined) delete r.status.availabilityFactor; else r.status.availabilityFactor = v; }) });
@@ -1356,8 +1389,10 @@ function renderRegionTpl() {
   const f = ($("rTplFilter").value || "").trim().toLowerCase(), s = $("rTpl"), keep = s.value;
   s.replaceChildren();
   for (const k of [3, 2, 1, 0]) {
-    const opts = (S.regionCatalog || []).filter((c) => c.regionSize === k).map((c) => [c, tplLabel(c)]).filter(([, l]) => !f || l.toLowerCase().includes(f));
-    if (opts.length) s.append(el("optgroup", { label: `${SIZE_ZH[k]}（${opts.length}）` }, ...opts.map(([c, l]) => el("option", { value: c.planetIndex + ":" + c.regionIndex }, l))));
+    const opts = (S.regionCatalog || []).filter((c) => c.regionSize === k).map((c) => [c, tplLabel(c)])
+      .filter(([c, label]) => !f || [label, c.name, c.planetEn, c.planetZh,
+        ...Object.values(c.names || {}), ...Object.values(c.planetNames || {})].join(" ").toLowerCase().includes(f));
+    if (opts.length) s.append(el("optgroup", { label: `${regionSizeName(k, SIZE_ZH[k])}（${opts.length}）` }, ...opts.map(([c, l]) => el("option", { value: c.planetIndex + ":" + c.regionIndex }, l))));
   }
   if ([...s.options].some((o) => o.value === keep)) s.value = keep;
 }

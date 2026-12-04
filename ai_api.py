@@ -291,12 +291,17 @@ class AgentAPI:
 
     @staticmethod
     def page(rows: list[dict], args: dict, id_fields: tuple, text_fields: tuple) -> dict:
+        def contains(value: Any, query: str) -> bool:
+            if isinstance(value, dict):
+                return any(contains(name, query) for name in value.values())
+            return isinstance(value, str) and query in value.casefold()
+
         query = args.get("query", "").casefold().strip()
         number = query.removeprefix("#")
         if number.isascii() and number.isdigit():
             rows = [r for r in rows if any(r.get(k) == int(number) for k in id_fields)]
         elif query:
-            rows = [r for r in rows if any(query in str(r.get(k) or "").casefold() for k in text_fields)]
+            rows = [r for r in rows if any(contains(r.get(k), query) for k in text_fields)]
         offset, limit = args.get("offset", 0), args.get("limit", 20)
         return {"items": rows[offset:offset + limit], "total": len(rows), "offset": offset,
                 "nextOffset": offset + limit if offset + limit < len(rows) else None}
@@ -320,6 +325,7 @@ class AgentAPI:
             return {"revision": rev, "version": VERSION, "sequence": state["sequence"], "base": state["base"],
                     "officialFetchedUtc": state["officialFetchedUtc"], "warTime": state["warTime"],
                     "settings": state["settings"], "owners": state["owners"],
+                    "gameTerms": state["gameTerms"], "gameNameBuild": state["gameNameBuild"],
                     "counts": {"planets": len(state["planets"]), "effects": len(state["effects"])},
                     "workflow": "search/get → preview_changes(expectedRevision, changes) → commit_changes(planId)",
                     "planTtlSeconds": PLAN_TTL, "gameValidation": "Server validation only; not an in-game compatibility guarantee."}
@@ -331,9 +337,10 @@ class AgentAPI:
         if name == "get_orders":
             return {"revision": rev, "orders": state["orders"]}
         if name == "search_planets":
-            fields = ("index", "zh", "en", "owner", "sector", "biome", "terrain", "effects", "campaignType", "configured")
+            fields = ("index", "zh", "en", "names", "owner", "sector", "sectorNames", "biome", "terrain",
+                      "effects", "campaignType", "configured")
             rows = [{k: p[k] for k in fields} for p in state["planets"] if "owner" not in args or p["owner"] == args["owner"]]
-            ids, texts = ("index",), ("zh", "en", "sector", "biome", "terrain")
+            ids, texts = ("index",), ("zh", "en", "names", "sector", "sectorNames", "biome", "terrain")
         elif name == "search_effects":
             rows = []
             for e in state["effects"]:
@@ -341,14 +348,14 @@ class AgentAPI:
                     continue
                 partners = [b if a == e["id"] else a for a, b in state["pairs"] if e["id"] in (a, b)]
                 rows.append({**e, "pairedWith": partners})
-            ids, texts = ("id",), ("zh", "en", "community", "aliases", "group", "race")
+            ids, texts = ("id",), ("zh", "en", "names", "gameTitle", "community", "aliases", "group", "race")
         elif name == "search_terrains":
             rows = [{**t, "hidden": True} for t in self.admin.terrains["hidden"]]
             rows.extend({**t, "planetIndex": i, "hidden": False} for i, t in self.admin.terrains["indexed"].items())
-            ids, texts = ("settingsHash", "planetIndex"), ("name", "zh", "debug", "setup", "region")
+            ids, texts = ("settingsHash", "planetIndex"), ("name", "names", "zh", "debug", "setup", "region")
         else:  # search_regions
             rows = state["regionCatalog"]
-            ids, texts = ("settingsHash", "planetIndex"), ("name", "sizeZh", "planetZh", "planetEn")
+            ids, texts = ("settingsHash", "planetIndex"), ("name", "names", "sizeZh", "planetZh", "planetEn", "planetNames")
         return {"revision": rev, **self.page(rows, args, ids, texts)}
 
     def preview(self, args: dict, rev: str) -> dict:

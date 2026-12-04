@@ -59,6 +59,7 @@ admin.py + admin/          网页后台（/admin，单页 HTML/JS/CSS，只用�
 ai_api.py                  AI 工具和 OpenAPI（/admin/api/ai，由后台统一鉴权）
 tools/mcp_server.py        可选的本地 MCP stdio 客户端（不需要 pip）
 data/planet-names.json     273 颗星中英文名（英文 / 星区 / 地貌来自 HellForge，中文是社区译名，未经游戏本地化核实）
+data/game-names.json       Build 25480438 的简中、繁中、英文游戏名称及字符串哈希
 docs/panel*.png            后台截图（深色、浅色、星图、手机、战役编辑）
 validate.py                快照校验（含「所有星球效果 ID 都有定义」、--expect-gwe 315）
 config.json                默认配置：官方底图 + 虫窝世界 / 腐蚀 / 毒瘴 / 寂域示例
@@ -187,7 +188,7 @@ sudo install -o hfwar -g hfwar -m 644 server.py admin.py ai_api.py campaigns.py 
 sudo install -d -o hfwar -g hfwar /opt/hf-war-server/config.examples && sudo install -o hfwar -g hfwar -m 644 config.examples/*.json /opt/hf-war-server/config.examples/
 sudo install -d -o hfwar -g hfwar /opt/hf-war-server/admin /opt/hf-war-server/docs /opt/hf-war-server/tests /opt/hf-war-server/tests/fixtures
 sudo install -o hfwar -g hfwar -m 644 admin/index.html admin/app.js admin/app.css /opt/hf-war-server/admin/
-sudo install -o hfwar -g hfwar -m 644 data/terrains.json /opt/hf-war-server/data/
+sudo install -o hfwar -g hfwar -m 644 data/terrains.json data/game-names.json /opt/hf-war-server/data/
 sudo install -d -o hfwar -g hfwar /opt/hf-war-server/tools && sudo install -o hfwar -g hfwar -m 644 tools/*.py /opt/hf-war-server/tools/
 sudo install -o hfwar -g hfwar -m 644 docs/*.png docs/ai-api.md docs/qq-bot.md /opt/hf-war-server/docs/
 sudo install -d -o hfwar -g hfwar /opt/hf-war-server/examples && sudo install -o hfwar -g hfwar -m 644 examples/astrbot-qq-group.mcp.json /opt/hf-war-server/examples/
@@ -257,6 +258,8 @@ HellForge 客户端常见上限是每星 **32** 条，本服务**不再截断**�
 ---
 
 ## 6. 网页自定义星球（/admin）
+
+「名稱語言 / Name language」可切换星球、星区、城市、地形、词条和常见战况术语。搜索支持简中、繁中、英文和原有名称。没有匹配到游戏原文的条目沿用目录名称。管理按钮和操作提示继续使用简体中文。
 
 ![后台：深色磨砂](docs/panel.png)
 ![后台：浅色](docs/panel-light.png)

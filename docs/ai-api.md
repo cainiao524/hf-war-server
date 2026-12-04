@@ -42,6 +42,8 @@ python /absolute/path/to/tools/mcp_server.py
 
 ## 3. 用 HTTP / OpenAPI 接入
 
+星球、词条、地形和城市分区的搜索支持可用的简中、繁中和英文名称。返回的 `names` 字段按 `zh-CN`、`zh-TW`、`en` 提供已匹配的名称，`gameTitle` 单独记录词条的游戏标题。原有名称字段依然可以查询；`get_overview` 返回游戏术语和对应构建。
+
 所有下面的请求都带第 1 节的一个认证头。模型只需要工具描述和参数；由客户端负责发送 HTTP。
 
 | 请求 | 用途 |

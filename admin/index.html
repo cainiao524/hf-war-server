@@ -43,9 +43,16 @@
     <section class="left glass">
       <div class="tabs"><button data-tab="list" class="on">列表</button><button data-tab="map">星图</button><button data-tab="orders">指令</button><button data-tab="custom">自创星球</button></div>
       <div class="page-default"><button type="button" id="btnPageDefaults" class="small danger" aria-describedby="defaultHint">恢复本页默认</button><span id="defaultHint" class="hint">星球归属、效果、战役和分区</span></div>
+      <label class="filters">名稱語言 / Name language
+        <select id="nameLanguage">
+          <option value="zh-CN">简体中文</option>
+          <option value="zh-TW">繁體中文</option>
+          <option value="en">English</option>
+        </select>
+      </label>
       <div id="planetFilters" class="filters">
-        <input id="q" placeholder="搜索 编号 / 中文名 / 英文名 / 星区">
-        <select id="fOwner"><option value="">全部阵营</option><option value="1">超级地球</option><option value="2">虫族</option><option value="3">机器人</option><option value="4">光能者</option></select>
+        <input id="q" placeholder="搜索 ID / 简中 / 繁中 / English / 星区">
+        <select id="fOwner"><option value="">全部阵营</option><option value="1" data-game-term="superEarth" data-game-fallback="超级地球">超级地球</option><option value="2" data-game-term="terminids" data-game-fallback="虫族">虫族</option><option value="3" data-game-term="automatons" data-game-fallback="机器人">机器人</option><option value="4" data-game-term="illuminate" data-game-fallback="光能者">光能者</option></select>
         <label><input id="fMod" type="checkbox"> 已修改</label>
         <label><input id="fEff" type="checkbox"> 有效果</label>
         <label><input id="fCamp" type="checkbox"> 有战役</label>
@@ -81,7 +88,7 @@
           <span id="mWarn" class="mwarn"></span>
         </div>
         <svg id="svg" viewBox="-1.1 -1.1 2.2 2.2" preserveAspectRatio="xMidYMid meet"></svg>
-        <div class="legend"><span class="o1">超级地球</span><span class="o2">虫族</span><span class="o3">机器人</span><span class="o4">光能者</span><span class="mod">已修改</span><span class="origin">◌ 实际在原点 (0,0)</span><span class="moved">◆ 未保存的新位置</span></div></div>
+        <div class="legend"><span class="o1" data-game-term="superEarth" data-game-fallback="超级地球">超级地球</span><span class="o2" data-game-term="terminids" data-game-fallback="虫族">虫族</span><span class="o3" data-game-term="automatons" data-game-fallback="机器人">机器人</span><span class="o4" data-game-term="illuminate" data-game-fallback="光能者">光能者</span><span class="mod">已修改</span><span class="origin">◌ 实际在原点 (0,0)</span><span class="moved">◆ 未保存的新位置</span></div></div>
     </section>
     <section class="right glass">
       <div id="empty" class="emptyhint">在左边选一颗星球。</div>
@@ -105,7 +112,7 @@
         </div>
         <label class="block">简报 <textarea id="oBrief" rows="4" placeholder="玩家看到的说明"></textarea></label>
         <label class="block">任务说明（可选） <input id="oTaskDesc" placeholder="守住型可留空，将填入官方那句到期控制说明"></label>
-        <h3>任务 <span id="oTaskCount" class="count"></span></h3>
+        <h3><span data-game-term="mission" data-game-fallback="任务">任务</span> <span id="oTaskCount" class="count"></span></h3>
         <div class="order-templates">
           <button type="button" class="small" data-tmpl="liberate">+ 解放星球</button>
           <button type="button" class="small" data-tmpl="hold">+ 到期守住</button>
@@ -168,8 +175,8 @@
         </div>
         <h3>归属与血量</h3>
         <div class="cgrid">
-          <label>初始归属 <select id="xInitOwner"><option value="">默认/不改</option><option value="1">超级地球</option><option value="2">虫族</option><option value="3">机器人</option><option value="4">光能者</option></select></label>
-          <label>当前归属 <select id="xOwner"><option value="">默认/不改</option><option value="1">超级地球</option><option value="2">虫族</option><option value="3">机器人</option><option value="4">光能者</option></select></label>
+          <label>初始归属 <select id="xInitOwner"><option value="">默认/不改</option><option value="1" data-game-term="superEarth" data-game-fallback="超级地球">超级地球</option><option value="2" data-game-term="terminids" data-game-fallback="虫族">虫族</option><option value="3" data-game-term="automatons" data-game-fallback="机器人">机器人</option><option value="4" data-game-term="illuminate" data-game-fallback="光能者">光能者</option></select></label>
+          <label>当前归属 <select id="xOwner"><option value="">默认/不改</option><option value="1" data-game-term="superEarth" data-game-fallback="超级地球">超级地球</option><option value="2" data-game-term="terminids" data-game-fallback="虫族">虫族</option><option value="3" data-game-term="automatons" data-game-fallback="机器人">机器人</option><option value="4" data-game-term="illuminate" data-game-fallback="光能者">光能者</option></select></label>
           <label>maxHealth <input id="xMaxHp" type="number" min="1" step="1" placeholder="空=默认/不改"></label>
           <label>health <input id="xHp" type="number" min="0" step="1" placeholder="空=默认/不改"></label>
           <label>regenPerSecond <input id="xRegen" type="number" min="0" step="any" placeholder="空=默认/不改"></label>
@@ -204,8 +211,8 @@
           </div>
           <div id="cBody">
             <div class="cgrid">
-              <label>类型 <select id="cType"><option value="0">标准解放</option><option value="3">城市分区</option><option value="4">防守</option></select></label>
-              <label>敌人阵营 <select id="cRace"><option value="0">自动推断</option><option value="2">虫族</option><option value="3">机器人</option><option value="4">光能者</option></select></label>
+              <label>类型 <select id="cType"><option value="0" data-game-term="liberation" data-game-fallback="标准解放">标准解放</option><option value="3" data-game-term="city" data-game-fallback="城市分区">城市分区</option><option value="4" data-game-term="defense" data-game-fallback="防守">防守</option></select></label>
+              <label>敌人阵营 <select id="cRace"><option value="0">自动推断</option><option value="2" data-game-term="terminids" data-game-fallback="虫族">虫族</option><option value="3" data-game-term="automatons" data-game-fallback="机器人">机器人</option><option value="4" data-game-term="illuminate" data-game-fallback="光能者">光能者</option></select></label>
               <label>任务数 <input id="cCount" type="number" min="1" max="1000" step="1"></label>
             </div>
             <div id="cDef" class="cgrid">

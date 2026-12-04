@@ -22,6 +22,22 @@ async function main() {
     const open = async (global = false) => { await page.locator(global ? '#btnDefaultSettings' : '#btnPageDefaults').click(); await apply.waitFor(); };
     const commit = async () => { await apply.click(); await page.locator('#dlg').waitFor({state:'hidden'}); };
     const before = await config();
+    const names = page.locator('#nameLanguage');
+    await names.selectOption('zh-TW');
+    await page.locator('#q').fill('天使探險');
+    assert.match(await page.locator('#list .prow').first().innerText(), /#127[\s\S]*天使探險/);
+    await page.locator('#list .prow').first().click();
+    assert.match(await page.locator('#pName').innerText(), /天使探險/);
+    await page.locator('#eq').fill('虛無（特殊 BGM）');
+    assert.match(await page.locator('#picker .erow').first().innerText(), /1408[\s\S]*虛無（特殊 BGM）/);
+    await names.selectOption('en');
+    assert.match(await page.locator('#pName').innerText(), /ANGEL'S VENTURE/);
+    assert.match(await page.locator('#picker .erow').first().innerText(), /The Void \(Special BGM\)/);
+    await page.reload();
+    await page.locator('#app').waitFor({ state: 'visible' });
+    assert.equal(await names.inputValue(), 'en');
+    await names.selectOption('zh-CN');
+    assert.deepEqual(await config(), before, 'name language changes must not write war config');
     await page.locator('#q').fill('97'); await page.locator('#list .prow').first().click();
     await page.locator('#eCustomId').fill('1430'); await page.locator('#btnAddId').click();
     const draftCount = await page.locator('#pCount').innerText();
@@ -55,7 +71,7 @@ async function main() {
     await page.locator('#btnTheme').click(); await page.locator('#segStyle [data-v=glass]').click();
     await page.locator('#btnResetLook').click(); assert.equal(await page.locator('html').getAttribute('data-style'),'mot');
     assert.deepEqual(errors, []);
-    console.log('Chromium: persistent defaults for all four tabs and global settings, cancelled preview, unrelated drafts, no-op and local appearance verified.');
+    console.log('Chromium: multilingual name selection, search and persistence, defaults, draft preservation and local appearance verified.');
   } finally { await browser.close(); }
 }
 main().catch(e => { console.error(e); process.exitCode = 1; });
