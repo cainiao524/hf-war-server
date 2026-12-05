@@ -471,6 +471,7 @@ class Admin:
                 "waypoints": [w for w in p.get("waypoints") or [] if _is_int(w)],
                 "configured": i in configured,
             })
+        war_meters = self._war_meters(st)
         return {
             "base": base,
             "configBase": self.war.config.get("base", "official"),
@@ -480,8 +481,8 @@ class Admin:
             "settings": {k: self.war.config.get(k, d) for k, d in
                          (("gweScope", "all"), ("officialAssignments", True), ("officialNews", True),
                           ("configFirst", False), ("autoPairEffects", False), ("liberationRace", "enemy"))},
-            "cyberstanReserve": next((r for r in self.war.config.get("globalResources", [])
-                                       if r["id32"] == SERVER.CYBERSTAN_RESERVE_ID), None),
+            "cyberstanReserve": war_meters[SERVER.CYBERSTAN_RESERVE_ID]["override"],
+            "warMeters": war_meters,
             "orders": self._orders_state(snap),
             "maxPerPlanet": 32,
             "pairs": camp.valid_pairs({d: v.get("effectType") for d, v in self.war.definitions.items()}),
@@ -977,17 +978,12 @@ class Admin:
                 cfg["globalResources"] = SERVER.normalize_global_resources(body["globalResources"])
             except ValueError as error:
                 return 400, {"error": str(error)}
-        if "cyberstanReserve" in body:
-            if "globalResources" in body:
-                return 400, {"error": "set either cyberstanReserve or globalResources"}
-            reserve = body["cyberstanReserve"]
-            resources = [r for r in cfg.get("globalResources", []) if r["id32"] != SERVER.CYBERSTAN_RESERVE_ID]
-            if reserve is not None:
-                if not isinstance(reserve, dict) or reserve.keys() != {"currentValue", "maxValue", "changePerSecond"}:
-                    return 400, {"error": "invalid reinforcement reserve"}
-                resources.append(dict(reserve, id32=SERVER.CYBERSTAN_RESERVE_ID, flags=0))
+        if "warMeter" in body or "cyberstanReserve" in body:
+            if len(body.keys() & {"globalResources", "warMeter", "cyberstanReserve"}) > 1:
+                return 400, {"error": "send only one global resource update"}
+            request = body.get("warMeter", {"id32": SERVER.CYBERSTAN_RESERVE_ID, "override": body.get("cyberstanReserve")})
             try:
-                cfg["globalResources"] = SERVER.normalize_global_resources(resources)
+                cfg["globalResources"] = self._war_meter_override(cfg.get("globalResources", []), request)
             except ValueError as error:
                 return 400, {"error": str(error)}
         if "base" in body:
@@ -1008,6 +1004,29 @@ class Admin:
                     return 400, {"error": f"{key} must be true or false"}
                 cfg[key] = body[key]
         return 200, self._write_config(cfg, "settings")
+
+    @staticmethod
+    def _war_meter_override(resources: list[dict], request: Any) -> list[dict]:
+        if not isinstance(request, dict) or request.keys() != {"id32", "override"}:
+            raise ValueError("invalid war meter update")
+        ident, override = request["id32"], request["override"]
+        if not _is_int(ident) or ident not in SERVER.WAR_METER_PRESETS:
+            raise ValueError("unknown war meter ID")
+        rows = {row["id32"]: row for row in resources}
+        if override is None:
+            rows.pop(ident, None)
+        else:
+            if not isinstance(override, dict) or override.keys() != {"currentValue", "maxValue", "changePerSecond"}:
+                raise ValueError("invalid war meter values")
+            rows[ident] = dict(override, id32=ident, flags=rows.get(ident, {}).get("flags", 0))
+        return SERVER.normalize_global_resources(list(rows.values()))
+
+    def _war_meters(self, status: dict) -> dict:
+        overrides = {r["id32"]: r for r in self.war.config.get("globalResources", [])}
+        active = {r["id32"]: r for r in status.get("globalResources") or []}
+        return {ident: {"override": overrides.get(ident), "active": active.get(ident),
+                        "defaults": {"currentValue": current, "maxValue": maximum, "changePerSecond": 0}}
+                for ident, (current, maximum) in SERVER.WAR_METER_PRESETS.items()}
 
     def _orders_state(self, snap: dict) -> dict:
         war_time = snap["status"]["time"]

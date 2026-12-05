@@ -17,7 +17,7 @@ from typing import Any
 import campaigns as camp
 import orders
 
-VERSION = "1.0.4"
+VERSION = "1.0.5"
 PREFIX = "/admin/api/ai"
 PLAN_TTL = 600
 MAX_PLANS = 128
@@ -73,16 +73,22 @@ CUSTOM = obj({
     "regenPerSecond": {"type": "number", "minimum": 0}, "copyRegionsFrom": INDEX, "regions": REGIONS,
     "oldIndex": INDEX, "create": BOOL,
 }, ("index",), description="替换一条自定义星球配置；先读取现有 custom 字段以保留其他属性。")
+METER_VALUES = {
+    "currentValue": integer(0, 0x7FFFFFFF), "maxValue": integer(1, 0x7FFFFFFF),
+    "changePerSecond": {"type": "number", "minimum": -0x7FFFFFFF, "maximum": 0x7FFFFFFF},
+}
 SETTINGS = obj({
     "base": {"type": "string", "enum": ["official", "frozen"]},
     "gweScope": {"type": "string", "enum": ["all", "used"]},
     "liberationRace": {"type": "string", "enum": ["enemy", "superEarth"]},
     "globalResources": array(obj({
-        "id32": integer(1, 0xFFFFFFFF), "currentValue": integer(0, 0x7FFFFFFF),
-        "maxValue": integer(1, 0x7FFFFFFF), "flags": integer(0, 0xFFFFFFFF),
-        "changePerSecond": {"type": "number", "minimum": -0x7FFFFFFF, "maximum": 0x7FFFFFFF},
-    }, ("id32", "currentValue", "maxValue", "flags", "changePerSecond")), maxItems=16,
+        "id32": integer(1, 0xFFFFFFFF), "flags": integer(0, 0xFFFFFFFF), **METER_VALUES,
+    }, ("id32", "flags", *METER_VALUES)), maxItems=16,
         description="全银河资源覆写。同 ID 覆写底图资源，空数组清除自定义覆写。"),
+    "warMeter": obj({
+        "id32": integer(1, 0xFFFFFFFF),
+        "override": nullable(obj(METER_VALUES, tuple(METER_VALUES))),
+    }, ("id32", "override"), description="只改一项原生计量。1053905445 后备兵力、194773219 暗物质积聚、175685818 光能者舰队战力。override 为 null 时撤销该项覆写。"),
     **{k: BOOL for k in ("officialAssignments", "officialNews", "configFirst", "autoPairEffects")},
 }, minProperties=1)
 TASK = obj({"type": integer(0), "values": array(integer(), minItems=1),

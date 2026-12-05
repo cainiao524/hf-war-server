@@ -112,6 +112,7 @@ function applyInterfaceLanguage() {
     node.textContent = term(gameTerm, gameFallback);
   }
   if (!S) return;
+  if ($("reserveDlg").open) renderWarMeterStatus();
   const base = S.base === "official" ? uiText("官方当前") : uiText("冻结");
   const fetched = S.officialFetchedUtc ? uiText`（官方抓取 ${fmtTime(S.officialFetchedUtc)}）` : "";
   $("status").textContent = uiText`底图 ${base}${fetched} · sequence ${S.sequence} · 战争秒 ${S.warTime} · 定义 ${S.effects.length} 条`;
@@ -601,36 +602,50 @@ async function saveSetting(body) {
 }
 $("setBase").addEventListener("change", (e) => saveSetting({ base: e.target.value }));
 $("setScope").addEventListener("change", (e) => saveSetting({ gweScope: e.target.value }));
-$("btnReserve").addEventListener("click", () => {
-  const row = S.cyberstanReserve;
-  $("reserveEnabled").checked = !!row;
-  $("reserveFields").disabled = !row;
-  $("reserveCurrent").value = row?.currentValue ?? 200000000;
-  $("reserveMax").value = row?.maxValue ?? 200000000;
-  $("reserveRate").value = row?.changePerSecond ?? 0;
+function renderWarMeterStatus() {
+  const row = S.warMeters[$("warMeterId").value].active;
+  $("warMeterStatus").textContent = row
+    ? uiText`当前快照：${row.currentValue.toLocaleString(interfaceLanguage)} / ${row.maxValue.toLocaleString(interfaceLanguage)}`
+    : uiText("当前快照未下发这项计量。");
+}
+function openWarMeter() {
+  const id = $("warMeterId").value;
+  const meter = S.warMeters[id];
+  const values = meter.override || meter.active || meter.defaults;
+  $("fleetMeterNote").classList.toggle("hidden", id !== "175685818");
+  $("reserveEnabled").checked = !!meter.override;
+  $("reserveFields").disabled = !meter.override;
+  $("reserveCurrent").value = values.currentValue;
+  $("reserveMax").value = values.maxValue;
+  $("reserveRate").value = values.changePerSecond ?? 0;
   $("reserveError").textContent = "";
+  renderWarMeterStatus();
+}
+$("btnReserve").addEventListener("click", () => {
+  openWarMeter();
   $("reserveDlg").showModal();
 });
+$("warMeterId").addEventListener("change", openWarMeter);
 $("reserveClose").addEventListener("click", () => $("reserveDlg").close());
 $("reserveEnabled").addEventListener("change", (e) => { $("reserveFields").disabled = !e.target.checked; });
 $("reserveForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const currentValue = $("reserveCurrent").valueAsNumber, maxValue = $("reserveMax").valueAsNumber;
-  const cyberstanReserve = $("reserveEnabled").checked
+  const override = $("reserveEnabled").checked
     ? { currentValue, maxValue, changePerSecond: $("reserveRate").valueAsNumber }
     : null;
-  if (cyberstanReserve && currentValue > maxValue) {
-    $("reserveError").textContent = uiText("当前兵力不能超过上限。");
+  if (override && currentValue > maxValue) {
+    $("reserveError").textContent = uiText("当前值不能超过上限。");
     return;
   }
   $("reserveSave").disabled = true;
   $("reserveError").textContent = "";
   try {
-    const r = await api("POST", "/settings", { cyberstanReserve });
-    S.cyberstanReserve = cyberstanReserve;
+    const warMeter = { id32: Number($("warMeterId").value), override };
+    const r = await api("POST", "/settings", { warMeter });
+    await load(true, true);
     $("reserveDlg").close();
     toast(uiText`已保存设置，sequence ${r.sequence}`);
-    await load(true, true);
   } catch (err) {
     if (err.message !== "401") {
       const message = uiText("设置失败：") + localizedServerMessage(err.message);

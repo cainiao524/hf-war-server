@@ -269,6 +269,31 @@ class AgentHttp(Case):
         self.assertIsNone(self.http("/admin/api/state")[1]["cyberstanReserve"])
         self.assertEqual(self.w.build_snapshot()["status"]["globalResources"], [other])
 
+    def test_edit_each_native_war_meter_and_clear_one_override(self):
+        initial = {"id32": 194773219, "currentValue": 108793, "maxValue": 1000000,
+                   "flags": 1, "changePerSecond": -10}
+        self.w.official["status"]["globalResources"] = [initial]
+        state = self.http("/admin/api/state")[1]["warMeters"]
+        self.assertEqual(set(state), {"175685818", "194773219", "1053905445"})
+        self.assertEqual(state["194773219"]["active"], initial)
+        self.assertIsNone(state["194773219"]["override"])
+        for ident, current, maximum in [(194773219, 450000, 1000000), (175685818, 1081049, 40000000),
+                                         (1053905445, 200000000, 200000000)]:
+            override = {"currentValue": current, "maxValue": maximum, "changePerSecond": 0}
+            code, proposal = self.propose(self.change("settings", warMeter={"id32": ident, "override": override}))
+            self.assertEqual(code, 200, proposal)
+            self.assertEqual(self.call("commit_changes", {"planId": proposal["planId"]})[0], 200)
+        cfg = self.call("get_config")[1]["config"]
+        self.assertEqual(len(cfg["globalResources"]), 3)
+        self.assertEqual(len(self.http("/v1/snapshot", token=None)[1]["status"]["globalResources"]), 3)
+        self.assertEqual(self.http("/admin/api/settings", {"warMeter": {"id32": 999, "override": None}})[0], 400)
+        self.assertEqual(self.http("/admin/api/settings", {"warMeter": {"id32": 194773219, "override": None}})[0], 200)
+        state = self.http("/admin/api/state")[1]["warMeters"]
+        self.assertEqual(state["194773219"]["active"], initial)
+        self.assertIsNone(state["194773219"]["override"])
+        self.assertEqual(state["175685818"]["active"]["currentValue"], 1081049)
+        self.assertEqual(state["1053905445"]["active"]["currentValue"], 200000000)
+
     def test_revision_conflict_with_panel_and_direct_file_edit(self):
         code, proposal = self.propose(self.change("update_planet", index=97, owner=2))
         self.assertEqual(code, 200)

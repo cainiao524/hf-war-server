@@ -2,15 +2,21 @@
 
 // Simplified Chinese source text mapped to [English, Traditional Chinese].
 const UI_MESSAGES = {
-  "援军兵力": ["Reinforcements", "援軍兵力"],
-  "生化斯坦 · 全银河援军": ["Cyberstan · Galactic Reinforcements", "生化斯坦 · 全銀河援軍"],
-  "调整战术桌的全银河援军条。当前服务器不会按任务伤亡扣减余额。": ["Edit the Galactic War reinforcement counter. Mission casualties do not yet change the balance.", "調整戰術桌的全銀河援軍條。目前伺服器不會按任務傷亡扣減餘額。"],
-  "自定义援军兵力": ["Override reinforcements", "自訂援軍兵力"],
-  "当前兵力": ["Current reserves", "目前兵力"],
-  "兵力上限": ["Reserve capacity", "兵力上限"],
+  "战况计量": ["War Meters", "戰況計量"],
+  "计量项目": ["Meter", "計量項目"],
+  "生化斯坦 · 预备部队": ["Cyberstan · Forces in Reserve", "生化斯坦 · 後備兵力"],
+  "暗物质积聚": ["Dark Energy Accumulation", "暗能量累積"],
+  "光能者舰队战力": ["Illuminate Fleet Strength", "光能者艦隊戰力"],
+  "暗物质和舰队战力共用一个组件，客户端优先尝试加载舰队战力。": ["Dark Energy and Fleet Strength share a widget. The client tries Fleet Strength first.", "暗能量與艦隊戰力共用一個元件，客戶端會優先嘗試載入艦隊戰力。"],
+  "舰队战力为实验项。当前构建已验证可下发，单独下发时游戏内尚未显示。": ["Fleet Strength is experimental. The current build receives the data, but the meter has not appeared when sent on its own.", "艦隊戰力是實驗項目。已驗證可下發，單獨下發時遊戲內尚未顯示。"],
+  "自定义所选计量": ["Override selected meter", "自訂所選計量"],
+  "当前值": ["Current value", "目前值"],
+  "上限": ["Maximum", "上限"],
   "每秒变动": ["Change per second", "每秒變動"],
-  "当前兵力不能超过上限。": ["Current reserves cannot exceed capacity.", "目前兵力不能超過上限。"],
-  "保存设置": ["Save settings", "儲存設定"],
+  "当前值不能超过上限。": ["The current value cannot exceed the maximum.", "目前值不能超過上限。"],
+  "当前快照：{0} / {1}": ["Current snapshot: {0} / {1}", "目前快照：{0} / {1}"],
+  "当前快照未下发这项计量。": ["The current snapshot does not include this meter.", "目前快照未下發這項計量。"],
+  "保存所选计量": ["Save selected meter", "儲存所選計量"],
   // Page labels and action messages
   "HellForge 战争服务器 · 自定义星球": ["HellForge War Server · Custom Planets", "HellForge 戰爭伺服器 · 自訂星球"],
   "HellForge 战争服务器": ["HellForge War Server", "HellForge 戰爭伺服器"],
@@ -744,10 +750,12 @@ const SERVER_MESSAGE_PREFIXES = [
 
 // API errors that are sent in English.
 const SERVER_ENGLISH_ERRORS = {
-  "set either cyberstanReserve or globalResources": ["请选择援军配置或全银河资源列表。", "請選擇援軍設定或全銀河資源列表。"],
-  "invalid reinforcement reserve": ["援军兵力配置无效。", "援軍兵力設定無效。"],
+  "send only one global resource update": ["每次只提交一种全银河资源更新格式。", "每次只提交一種全銀河資源更新格式。"],
+  "invalid war meter update": ["计量更新格式无效。", "計量更新格式無效。"],
+  "unknown war meter ID": ["未知的战况计量 ID。", "未知的戰況計量 ID。"],
+  "invalid war meter values": ["计量数值格式无效。", "計量數值格式無效。"],
   "globalResources must be an array of at most {0} records": ["全银河资源最多 {0} 条。", "全銀河資源最多 {0} 筆。"],
-  "global resource values must be integers with 0 <= currentValue <= maxValue and maxValue > 0": ["兵力需要使用整数，当前值不能超过上限，上限必须大于零。", "兵力須使用整數，目前值不能超過上限，上限須大於零。"],
+  "global resource values must be integers with 0 <= currentValue <= maxValue and maxValue > 0": ["计量需要使用整数，当前值不能超过上限，上限必须大于零。", "計量須使用整數，目前值不能超過上限，上限須大於零。"],
   "invalid global resource flags or changePerSecond": ["资源标记或每秒变动无效。", "資源標記或每秒變動無效。"],
   "body too large": ["请求内容过大", "請求內容過大"],
   "invalid JSON": ["不是合法的 JSON", "不是合法的 JSON"],

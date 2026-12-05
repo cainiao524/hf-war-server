@@ -44,6 +44,15 @@ MAX_EFFECTS_PER_PLANET = 32
 MAX_ENTRIES = 16  # HellForge serves at most 16 major orders / dispatches
 MAX_GLOBAL_RESOURCES = 16  # War Status capacity in game build 25480438
 CYBERSTAN_RESERVE_ID = 1053905445
+DARK_ENERGY_ID = 194773219
+ILLUMINATE_FLEET_ID = 175685818
+# Starting values for a new override. Dark energy and fleet counts are from
+# the archived 2025-04-28 and 2025-05-30 official Status responses.
+WAR_METER_PRESETS = {
+    CYBERSTAN_RESERVE_ID: (200_000_000, 200_000_000),
+    DARK_ENERGY_ID: (108_793, 1_000_000),
+    ILLUMINATE_FLEET_ID: (1_081_049, 40_000_000),
+}
 BASES = ("official", "frozen")
 DEFAULT_BASE = "official"
 OFFICIAL_DIR = "official"

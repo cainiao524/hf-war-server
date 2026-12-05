@@ -259,7 +259,7 @@ snapshot.example.com {
 | `base` | `official`（data/official/，没有时自动退回 frozen 并记日志）或 `frozen` |
 | `planets[].effects` | 要追加的效果 ID（任意整数，可重复、可未登记）。全部写入快照；未在官方定义或 `customEffects` 里的只记警告 |
 | `planets[].removeEffects` / `clearEffects` | 去掉底图里该星的某些效果或全部效果（例如 Calypso 的 1418/1190） |
-| `globalResources` | 按 `id32` 新增或覆写 `status.globalResources`。可用下方配置恢复生化斯坦战役的全银河援军条 |
+| `globalResources` | 按 `id32` 新增或覆写 `status.globalResources`。可配置生化斯坦预备部队、暗物质积聚和光能者舰队战力 |
 | `planets[].owner` | 1 超级地球 2 虫族 3 机器人 4 光能；改成敌方、又没写战役设置、星上也没有战役时，自动补一条标准解放战役（阵营 = 新归属，任务数 = `campaign_count`，默认 20） |
 | `planets[].campaign` 等 | 每星战役设置，见第 7 节 |
 | `liberationRace` | 解放/城市战役的 `race` 写法：`enemy`（默认，和 CPV 一样写敌人阵营）或 `superEarth`（和官方接口、HellForge 自己一样写 1）。见第 7 节 |
@@ -271,7 +271,19 @@ snapshot.example.com {
 | `autoPairEffects` | 生成快照时是否按 CPV 规则自动补上成对的 type40/type71（默认 **false**）。例如 1306 会带 1309，1244 会带 1386，1413 会带 1414。面板默认也不自动补，只提供「补上缺失的配对」按钮 |
 | `gweScope` | `all`（推荐，每次发 315 条）或 `used`（只发星球上用到的；只在某个游戏版本拒收整份列表时备用，目前没遇到过） |
 
-网页后台顶部的「援军兵力」可编辑生化斯坦战役的全银河援军条。也可在 `config.json` 顶层加入以下字段，或通过 AI API 的 `settings` 操作预览并保存。此例显示 2 亿满额援军。当前版本的任务上报不会扣减援军。取消勾选「自定义援军兵力」可撤销这条覆盖。
+### 战况计量
+
+网页后台顶部点「战况计量」，选择项目，勾选「自定义所选计量」，再设置当前值、上限和每秒变动。取消勾选并保存可撤销这一项的覆写。后台会显示当前快照下发的数值。底图有同一项时，撤销覆写后会恢复底图的数值。
+
+| 原生计量 | `id32` | 封存快照的当前值 / 上限 |
+|---|---:|---|
+| 生化斯坦预备部队 | `1053905445` | 98,477,561 / 200,000,000，[2026-02-10 15:20 UTC，Companion 封存快照](https://web.archive.org/web/20260210152059id_/https://helldiverscompanion.com/api/hell-divers-2-api/get-api-data-live) |
+| 暗物质积聚 | `194773219` | 108,793 / 1,000,000，[2025-04-28 21:21 UTC，官方 Status 封存](https://web.archive.org/web/20250428212121id_/https://api.live.prod.thehelldiversgame.com/api/WarSeason/801/status) |
+| 光能者舰队战力 | `175685818` | 1,081,049 / 40,000,000，[2025-05-30 01:50 UTC，官方 Status 封存](https://web.archive.org/web/20250530015025id_/https://api.live.prod.thehelldiversgame.com/api/WarSeason/801/status) |
+
+构建 `25480438` 的客户端按上述 ID 查找原生计量。暗物质和舰队战力共用一个组件，初始化时先查舰队战力。预备部队由另一个组件读取。已验证 HellForge 后端能下发舰队资源，单独下发时，游戏内实测尚未显示舰队条。历史快照同时包含超级地球 #0 的分区战役和大军效果 #1269，目前尚未证实它们是否为显示条件。设置舰队计量只覆写资源数值。
+
+也可在 `config.json` 顶层设置 `globalResources`。使用 AI API 时，`settings.warMeter` 接收 `{"id32": 194773219, "override": {"currentValue": 108793, "maxValue": 1000000, "changePerSecond": 0}}`，将 `override` 设为 `null` 可撤销该项。服务器按配置下发数值，当前版本的任务上报不会自动更新计量。下例配置一条 2 亿满额的援军计量。
 
 ```json
 {

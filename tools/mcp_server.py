@@ -135,7 +135,7 @@ def rpc(client: Client, message: Any) -> dict | None:
             requested = params.get("protocolVersion")
             result = {"protocolVersion": requested if requested in PROTOCOLS else PROTOCOLS[0],
                       "capabilities": {"tools": {"listChanged": False}},
-                      "serverInfo": {"name": "hf-war-server", "version": "1.0.4"},
+                      "serverInfo": {"name": "hf-war-server", "version": "1.0.5"},
                       "instructions": ("Read-only HellForge war queries for a QQ group; use current tool results for answers."
                                        if client.qq_group else "Read current state, preview changes, inspect warnings, then commit the returned planId only when the user's request authorizes that change.")}
         elif method == "ping":
