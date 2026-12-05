@@ -17,7 +17,7 @@ from typing import Any
 import campaigns as camp
 import orders
 
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 PREFIX = "/admin/api/ai"
 PLAN_TTL = 600
 MAX_PLANS = 128
@@ -77,6 +77,12 @@ SETTINGS = obj({
     "base": {"type": "string", "enum": ["official", "frozen"]},
     "gweScope": {"type": "string", "enum": ["all", "used"]},
     "liberationRace": {"type": "string", "enum": ["enemy", "superEarth"]},
+    "globalResources": array(obj({
+        "id32": integer(1, 0xFFFFFFFF), "currentValue": integer(0, 0x7FFFFFFF),
+        "maxValue": integer(1, 0x7FFFFFFF), "flags": integer(0, 0xFFFFFFFF),
+        "changePerSecond": {"type": "number", "minimum": -0x7FFFFFFF, "maximum": 0x7FFFFFFF},
+    }, ("id32", "currentValue", "maxValue", "flags", "changePerSecond")), maxItems=16,
+        description="全银河资源覆写。同 ID 覆写底图资源，空数组清除自定义覆写。"),
     **{k: BOOL for k in ("officialAssignments", "officialNews", "configFirst", "autoPairEffects")},
 }, minProperties=1)
 TASK = obj({"type": integer(0), "values": array(integer(), minItems=1),

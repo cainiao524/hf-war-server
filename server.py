@@ -19,6 +19,7 @@ import argparse
 import copy
 import json
 import logging
+import math
 import os
 import signal
 import sys
@@ -41,6 +42,8 @@ SCHEMA = 1
 WAR_ID = 801
 MAX_EFFECTS_PER_PLANET = 32
 MAX_ENTRIES = 16  # HellForge serves at most 16 major orders / dispatches
+MAX_GLOBAL_RESOURCES = 16  # War Status capacity in game build 25480438
+CYBERSTAN_RESERVE_ID = 1053905445
 BASES = ("official", "frozen")
 DEFAULT_BASE = "official"
 OFFICIAL_DIR = "official"
@@ -100,6 +103,26 @@ def _is_array(body: dict, name: str) -> bool:
 
 def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def normalize_global_resources(rows: Any) -> list[dict]:
+    if not isinstance(rows, list) or len(rows) > MAX_GLOBAL_RESOURCES:
+        raise ValueError(f"globalResources must be an array of at most {MAX_GLOBAL_RESOURCES} records")
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict) or row.keys() != {"id32", "currentValue", "maxValue", "flags", "changePerSecond"}:
+            raise ValueError("each global resource needs id32, currentValue, maxValue, flags and changePerSecond")
+        ident, current, maximum, flags, rate = (row[k] for k in
+                                                  ("id32", "currentValue", "maxValue", "flags", "changePerSecond"))
+        if not _is_int(ident) or not 0 < ident <= 0xFFFFFFFF or ident in seen:
+            raise ValueError("global resource IDs must be unique nonzero uint32 values")
+        if not _is_int(current) or not _is_int(maximum) or not 0 <= current <= maximum <= 0x7FFFFFFF or maximum == 0:
+            raise ValueError("global resource values must be integers with 0 <= currentValue <= maxValue and maxValue > 0")
+        if (not _is_int(flags) or not 0 <= flags <= 0xFFFFFFFF or
+                type(rate) not in (int, float) or not -0x7FFFFFFF <= rate <= 0x7FFFFFFF or not math.isfinite(rate)):
+            raise ValueError("invalid global resource flags or changePerSecond")
+        seen.add(ident)
+    return rows
 
 
 def validate_snapshot(snapshot: Any) -> None:
@@ -463,6 +486,12 @@ class WarState:
         if not isinstance(body, dict):
             LOG.error("Config is not a JSON object; the last good one stays.")
             return False
+        if "globalResources" in body:
+            try:
+                normalize_global_resources(body["globalResources"])
+            except ValueError as error:
+                LOG.error("Config not reloaded (%s); the last good one stays.", error)
+                return False
         with self._lock:
             changed = force or body != self.config
             self.config = body
@@ -533,6 +562,13 @@ class WarState:
         status["warId"] = WAR_ID
         info["warId"] = WAR_ID
 
+        if overrides := self.config.get("globalResources"):
+            resources = {row["id32"]: row for row in status.get("globalResources") or []}
+            resources.update((row["id32"], dict(row)) for row in overrides)
+            if len(resources) <= MAX_GLOBAL_RESOURCES:
+                status["globalResources"] = list(resources.values())
+            else:
+                LOG.warning("Global resource overrides exceed the game's capacity; using base resources.")
         self._prune_expired(status, war_time)
         # Custom planets first: new indices / overrides land in planetInfos and planetStatus together,
         # so campaigns, effects and owner settings below treat them like any base planet.

@@ -2,6 +2,15 @@
 
 // Simplified Chinese source text mapped to [English, Traditional Chinese].
 const UI_MESSAGES = {
+  "援军兵力": ["Reinforcements", "援軍兵力"],
+  "生化斯坦 · 全银河援军": ["Cyberstan · Galactic Reinforcements", "生化斯坦 · 全銀河援軍"],
+  "调整战术桌的全银河援军条。当前服务器不会按任务伤亡扣减余额。": ["Edit the Galactic War reinforcement counter. Mission casualties do not yet change the balance.", "調整戰術桌的全銀河援軍條。目前伺服器不會按任務傷亡扣減餘額。"],
+  "自定义援军兵力": ["Override reinforcements", "自訂援軍兵力"],
+  "当前兵力": ["Current reserves", "目前兵力"],
+  "兵力上限": ["Reserve capacity", "兵力上限"],
+  "每秒变动": ["Change per second", "每秒變動"],
+  "当前兵力不能超过上限。": ["Current reserves cannot exceed capacity.", "目前兵力不能超過上限。"],
+  "保存设置": ["Save settings", "儲存設定"],
   // Page labels and action messages
   "HellForge 战争服务器 · 自定义星球": ["HellForge War Server · Custom Planets", "HellForge 戰爭伺服器 · 自訂星球"],
   "HellForge 战争服务器": ["HellForge War Server", "HellForge 戰爭伺服器"],
@@ -735,6 +744,11 @@ const SERVER_MESSAGE_PREFIXES = [
 
 // API errors that are sent in English.
 const SERVER_ENGLISH_ERRORS = {
+  "set either cyberstanReserve or globalResources": ["请选择援军配置或全银河资源列表。", "請選擇援軍設定或全銀河資源列表。"],
+  "invalid reinforcement reserve": ["援军兵力配置无效。", "援軍兵力設定無效。"],
+  "globalResources must be an array of at most {0} records": ["全银河资源最多 {0} 条。", "全銀河資源最多 {0} 筆。"],
+  "global resource values must be integers with 0 <= currentValue <= maxValue and maxValue > 0": ["兵力需要使用整数，当前值不能超过上限，上限必须大于零。", "兵力須使用整數，目前值不能超過上限，上限須大於零。"],
+  "invalid global resource flags or changePerSecond": ["资源标记或每秒变动无效。", "資源標記或每秒變動無效。"],
   "body too large": ["请求内容过大", "請求內容過大"],
   "invalid JSON": ["不是合法的 JSON", "不是合法的 JSON"],
   "JSON object required": ["请求需要一个 JSON 对象", "請求需要一個 JSON 物件"],

@@ -238,6 +238,37 @@ class AgentHttp(Case):
         config = json.loads(self.config.read_text(encoding="utf-8"))
         self.assertNotIn("owner", config["planets"][0])
 
+    def test_global_resources_preview_commit_and_clear(self):
+        reserve = {"id32": 1053905445, "currentValue": 200000000, "maxValue": 200000000,
+                   "flags": 0, "changePerSecond": 0}
+        original = dict(reserve, currentValue=98477561, changePerSecond=-115)
+        other = dict(reserve, id32=42, currentValue=100)
+        self.w.official["status"]["globalResources"] = [original, other]
+        change = self.change("settings", globalResources=[reserve])
+        code, proposal = self.propose(change)
+        self.assertEqual(code, 200, proposal)
+        self.assertEqual(self.w.build_snapshot()["status"]["globalResources"], [original, other])
+        code, result = self.call("commit_changes", {"planId": proposal["planId"]})
+        self.assertEqual(code, 200, result)
+        self.assertEqual(self.w.build_snapshot()["status"]["globalResources"], [reserve, other])
+        invalid = [dict(reserve, currentValue=reserve["maxValue"] + 1), reserve]
+        self.assertEqual(self.propose(self.change("settings", globalResources=invalid))[0], 400)
+        self.assertEqual(self.propose(self.change("settings", globalResources=[reserve, reserve]))[0], 400)
+        self.assertEqual(self.http("/admin/api/settings", {"globalResources": []})[0], 200)
+        self.assertEqual(self.w.build_snapshot()["status"]["globalResources"], [original, other])
+
+    def test_panel_reserve_change_preserves_other_resource_overrides(self):
+        other = {"id32": 42, "currentValue": 100, "maxValue": 100, "flags": 0, "changePerSecond": 0}
+        self.assertEqual(self.http("/admin/api/settings", {"globalResources": [other]})[0], 200)
+        reserve = {"currentValue": 98477561, "maxValue": 200000000, "changePerSecond": 0}
+        row = dict(reserve, id32=1053905445, flags=0)
+        self.assertEqual(self.http("/admin/api/settings", {"cyberstanReserve": reserve})[0], 200)
+        self.assertEqual(self.http("/admin/api/state")[1]["cyberstanReserve"], row)
+        self.assertEqual(self.w.build_snapshot()["status"]["globalResources"], [other, row])
+        self.assertEqual(self.http("/admin/api/settings", {"cyberstanReserve": None})[0], 200)
+        self.assertIsNone(self.http("/admin/api/state")[1]["cyberstanReserve"])
+        self.assertEqual(self.w.build_snapshot()["status"]["globalResources"], [other])
+
     def test_revision_conflict_with_panel_and_direct_file_edit(self):
         code, proposal = self.propose(self.change("update_planet", index=97, owner=2))
         self.assertEqual(code, 200)

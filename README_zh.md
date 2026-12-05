@@ -202,6 +202,31 @@ curl -s https://war.dxgx.de/health
 
 `hf-war-server.service` 没变（`ReadWritePaths=/opt/hf-war-server /var/log/hf-war-server`），不用重装。出问题时：`sudo tar -C /opt -xzf /opt/hf-war-server-before-upgrade-*.tgz && sudo systemctl restart hf-war-server`。
 
+### 4.6 互动入口和只读入口
+
+在反向代理上为每个域名设置独立的站点。互动入口转发任务上报，只读入口只放行 `GET /v1/snapshot` 和 `GET /health`。下面的子域名是示例，请换成你控制的域名。两边指向同一进程时，会下发同一份战况。
+
+```caddyfile
+play.example.com {
+    reverse_proxy 127.0.0.1:5093
+}
+
+snapshot.example.com {
+    @publicSnapshot {
+        method GET
+        path /v1/snapshot /health
+    }
+    handle @publicSnapshot {
+        reverse_proxy 127.0.0.1:5093
+    }
+    handle {
+        respond 403
+    }
+}
+```
+
+只读入口收到的任务请求在代理拦截，游戏仍可读取快照。HellForge 0.5.0-beta 会继续尝试发送任务上报。若要求客户端完全不发送，需要在客户端增加关闭选项。如果两个入口要下发不同的战况，将只读入口指向另一个端口，并为对应服务分别指定配置、数据和状态路径。
+
 ---
 
 ## 5. 改配置
@@ -234,6 +259,7 @@ curl -s https://war.dxgx.de/health
 | `base` | `official`（data/official/，没有时自动退回 frozen 并记日志）或 `frozen` |
 | `planets[].effects` | 要追加的效果 ID（任意整数，可重复、可未登记）。全部写入快照；未在官方定义或 `customEffects` 里的只记警告 |
 | `planets[].removeEffects` / `clearEffects` | 去掉底图里该星的某些效果或全部效果（例如 Calypso 的 1418/1190） |
+| `globalResources` | 按 `id32` 新增或覆写 `status.globalResources`。可用下方配置恢复生化斯坦战役的全银河援军条 |
 | `planets[].owner` | 1 超级地球 2 虫族 3 机器人 4 光能；改成敌方、又没写战役设置、星上也没有战役时，自动补一条标准解放战役（阵营 = 新归属，任务数 = `campaign_count`，默认 20） |
 | `planets[].campaign` 等 | 每星战役设置，见第 7 节 |
 | `liberationRace` | 解放/城市战役的 `race` 写法：`enemy`（默认，和 CPV 一样写敌人阵营）或 `superEarth`（和官方接口、HellForge 自己一样写 1）。见第 7 节 |
@@ -244,6 +270,16 @@ curl -s https://war.dxgx.de/health
 | `news` | 自定义新闻（最多 16 条），结构与官方 NewsFeed 相同：`id`、`published`、`type: 0`、`tagIds`、`message` |
 | `autoPairEffects` | 生成快照时是否按 CPV 规则自动补上成对的 type40/type71（默认 **false**）。例如 1306 会带 1309，1244 会带 1386，1413 会带 1414。面板默认也不自动补，只提供「补上缺失的配对」按钮 |
 | `gweScope` | `all`（推荐，每次发 315 条）或 `used`（只发星球上用到的；只在某个游戏版本拒收整份列表时备用，目前没遇到过） |
+
+网页后台顶部的「援军兵力」可编辑生化斯坦战役的全银河援军条。也可在 `config.json` 顶层加入以下字段，或通过 AI API 的 `settings` 操作预览并保存。此例显示 2 亿满额援军。当前版本的任务上报不会扣减援军。取消勾选「自定义援军兵力」可撤销这条覆盖。
+
+```json
+{
+  "globalResources": [
+    { "id32": 1053905445, "currentValue": 200000000, "maxValue": 200000000, "flags": 0, "changePerSecond": 0 }
+  ]
+}
+```
 
 HellForge 客户端常见上限是每星 **32** 条，本服务**不再截断**，只警告。效果查询：`python3 tools/effects.py 虫窝`。
 

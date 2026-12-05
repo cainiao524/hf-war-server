@@ -480,6 +480,8 @@ class Admin:
             "settings": {k: self.war.config.get(k, d) for k, d in
                          (("gweScope", "all"), ("officialAssignments", True), ("officialNews", True),
                           ("configFirst", False), ("autoPairEffects", False), ("liberationRace", "enemy"))},
+            "cyberstanReserve": next((r for r in self.war.config.get("globalResources", [])
+                                       if r["id32"] == SERVER.CYBERSTAN_RESERVE_ID), None),
             "orders": self._orders_state(snap),
             "maxPerPlanet": 32,
             "pairs": camp.valid_pairs({d: v.get("effectType") for d, v in self.war.definitions.items()}),
@@ -959,6 +961,8 @@ class Admin:
         if not isinstance(custom, list):
             return 400, {"error": "customEffects must be a list"}
         try:
+            if "globalResources" in body:
+                SERVER.normalize_global_resources(body["globalResources"])
             body["assignments"] = self._normalize_order_list(body.get("assignments"), required=False)
             if "news" in body:
                 body["news"] = self._normalize_news_list(body.get("news"))
@@ -968,6 +972,24 @@ class Admin:
 
     def settings(self, body: dict) -> tuple[int, dict]:
         cfg = copy.deepcopy(self.war.config)
+        if "globalResources" in body:
+            try:
+                cfg["globalResources"] = SERVER.normalize_global_resources(body["globalResources"])
+            except ValueError as error:
+                return 400, {"error": str(error)}
+        if "cyberstanReserve" in body:
+            if "globalResources" in body:
+                return 400, {"error": "set either cyberstanReserve or globalResources"}
+            reserve = body["cyberstanReserve"]
+            resources = [r for r in cfg.get("globalResources", []) if r["id32"] != SERVER.CYBERSTAN_RESERVE_ID]
+            if reserve is not None:
+                if not isinstance(reserve, dict) or reserve.keys() != {"currentValue", "maxValue", "changePerSecond"}:
+                    return 400, {"error": "invalid reinforcement reserve"}
+                resources.append(dict(reserve, id32=SERVER.CYBERSTAN_RESERVE_ID, flags=0))
+            try:
+                cfg["globalResources"] = SERVER.normalize_global_resources(resources)
+            except ValueError as error:
+                return 400, {"error": str(error)}
         if "base" in body:
             if body["base"] not in ("official", "frozen"):
                 return 400, {"error": "base must be official or frozen"}

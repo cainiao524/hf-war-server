@@ -31,6 +31,7 @@
       <label>定义 <select id="setScope"><option value="all">全部发送</option><option value="used">仅用到的</option></select></label>
       <label title="默认关闭。打开后生成快照时会按 CPV 规则补上成对的 type40/type71（例如 1244 会带上 1386，1413 会带上 1414）"><input id="setAutoPair" type="checkbox"> 自动补配对效果</label>
       <button id="btnPreview">预览快照</button>
+      <button type="button" id="btnReserve">援军兵力</button>
       <button id="btnExport">导出配置</button>
       <label class="btn">导入配置<input id="fileImport" type="file" accept="application/json,.json" hidden></label>
       <button id="btnReload">刷新</button>
@@ -266,6 +267,20 @@
   </main>
   <div id="toast" class="toast hidden"></div>
   <dialog id="dlg"><div class="dlghead"><b id="dlgTitle"></b><button id="dlgClose" class="ghost">关闭</button></div><div id="dlgBody"></div></dialog>
+  <dialog id="reserveDlg" aria-labelledby="reserveTitle">
+    <div class="dlghead"><b id="reserveTitle">生化斯坦 · 全银河援军</b><button type="button" id="reserveClose" class="ghost">关闭</button></div>
+    <form id="reserveForm">
+      <p class="hint">调整战术桌的全银河援军条。当前服务器不会按任务伤亡扣减余额。</p>
+      <label><input id="reserveEnabled" type="checkbox"> 自定义援军兵力</label>
+      <fieldset id="reserveFields" class="cgrid">
+        <label>当前兵力 <input id="reserveCurrent" type="number" min="0" max="2147483647" step="1" required></label>
+        <label>兵力上限 <input id="reserveMax" type="number" min="1" max="2147483647" step="1" required></label>
+        <label>每秒变动 <input id="reserveRate" type="number" min="-2147483647" max="2147483647" step="any" required></label>
+      </fieldset>
+      <p id="reserveError" class="err" role="alert"></p>
+      <button type="submit" id="reserveSave" class="primary">保存设置</button>
+    </form>
+  </dialog>
 </div>
   <div id="themePanel" class="glass pop hidden" aria-labelledby="themePanelTitle">
     <div class="pophead"><b id="themePanelTitle">外观</b><button id="themeClose" class="ghost" aria-label="关闭外观设置">×</button></div>

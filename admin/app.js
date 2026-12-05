@@ -601,6 +601,46 @@ async function saveSetting(body) {
 }
 $("setBase").addEventListener("change", (e) => saveSetting({ base: e.target.value }));
 $("setScope").addEventListener("change", (e) => saveSetting({ gweScope: e.target.value }));
+$("btnReserve").addEventListener("click", () => {
+  const row = S.cyberstanReserve;
+  $("reserveEnabled").checked = !!row;
+  $("reserveFields").disabled = !row;
+  $("reserveCurrent").value = row?.currentValue ?? 200000000;
+  $("reserveMax").value = row?.maxValue ?? 200000000;
+  $("reserveRate").value = row?.changePerSecond ?? 0;
+  $("reserveError").textContent = "";
+  $("reserveDlg").showModal();
+});
+$("reserveClose").addEventListener("click", () => $("reserveDlg").close());
+$("reserveEnabled").addEventListener("change", (e) => { $("reserveFields").disabled = !e.target.checked; });
+$("reserveForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const currentValue = $("reserveCurrent").valueAsNumber, maxValue = $("reserveMax").valueAsNumber;
+  const cyberstanReserve = $("reserveEnabled").checked
+    ? { currentValue, maxValue, changePerSecond: $("reserveRate").valueAsNumber }
+    : null;
+  if (cyberstanReserve && currentValue > maxValue) {
+    $("reserveError").textContent = uiText("当前兵力不能超过上限。");
+    return;
+  }
+  $("reserveSave").disabled = true;
+  $("reserveError").textContent = "";
+  try {
+    const r = await api("POST", "/settings", { cyberstanReserve });
+    S.cyberstanReserve = cyberstanReserve;
+    $("reserveDlg").close();
+    toast(uiText`已保存设置，sequence ${r.sequence}`);
+    await load(true, true);
+  } catch (err) {
+    if (err.message !== "401") {
+      const message = uiText("设置失败：") + localizedServerMessage(err.message);
+      if ($("reserveDlg").open) $("reserveError").textContent = message;
+      else toast(message, true);
+    }
+  } finally {
+    $("reserveSave").disabled = false;
+  }
+});
 $("btnReload").addEventListener("click", () => load(true).then(() => toast(uiText("已刷新"))).catch((e) => toast(e.message, true)));
 $("btnLogout").addEventListener("click", () => logout(""));
 $("btnExport").addEventListener("click", async () => {
