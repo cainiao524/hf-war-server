@@ -1582,15 +1582,18 @@ const combo = (() => {
     input.focus();
   }
   function close() { if (!cur) return; cur.setAttribute("aria-expanded", "false"); cur = null; box.classList.add("hidden"); }
+  // Selects inside a modal <dialog> are left to the native dropdown: the
+  // custom popup lives in the document and is painted below the dialog's
+  // top layer, so it would open invisible behind the dialog.
   document.addEventListener("mousedown", (e) => {
     const s = e.target.closest && e.target.closest("select");
-    if (!s || e.button !== 0 || s.disabled || s.multiple) return;
+    if (!s || e.button !== 0 || s.disabled || s.multiple || s.closest("dialog")) return;
     e.preventDefault();
     if (cur === s) close(); else open(s);
   });
   document.addEventListener("keydown", (e) => {
     const s = e.target;
-    if (!(s instanceof HTMLSelectElement) || s.disabled || s.multiple || cur === s || e.ctrlKey || e.metaKey) return;
+    if (!(s instanceof HTMLSelectElement) || s.disabled || s.multiple || cur === s || e.ctrlKey || e.metaKey || s.closest("dialog")) return;
     if (e.key === "Enter" || e.key === " " || e.key === "F4" || (e.altKey && e.key === "ArrowDown")) { e.preventDefault(); open(s); }
     else if (e.key.length === 1 && !e.altKey) { e.preventDefault(); open(s, e.key); }
   });
