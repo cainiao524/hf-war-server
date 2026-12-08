@@ -677,7 +677,10 @@
     "3315509438": {"hash": 1009772021, "zh-CN": "不宜居星系", "zh-TW": "不宜居星系", "en": "UNINHABITABLE SYSTEM"}
   },
   "effectLabels": {
-    "1408": {"zh-TW": "虛無（特殊 BGM）"}
+    "1408": {"zh-TW": "虛無（特殊 BGM）"},
+    "1426": {"zh-CN": "飞鹰掠过", "zh-TW": "飛鷹掠空秀", "en": "EAGLE FLY BY"},
+    "1427": {"zh-CN": "轨道彩纸秀", "zh-TW": "軌道彩紙秀", "en": "ORBITAL CONFETTI"},
+    "1428": {"zh-CN": "轨道炮攻击", "zh-TW": "軌道電磁炮攻擊", "en": "ORBITAL RAILCANNON STRIKE"}
   },
   "effects": {
     "87": {"hash": 3514565128, "zh-CN": "战场弹药增加", "zh-TW": "增加戰場彈藥", "en": "MORE BATTLEFIELD AMMO"},

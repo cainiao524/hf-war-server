@@ -73,7 +73,12 @@ def main():
         "terrains": matched((t["settingsHash"], t.get("name")) for t in terrains),
         # The Void's title is from the game. The BGM suffix is an editor label
         # based on the reported effect.
-        "effectLabels": {"1408": {"zh-TW": terms["void"]["zh-TW"] + "（特殊 BGM）"}},
+        "effectLabels": {
+            "1408": {"zh-TW": terms["void"]["zh-TW"] + "（特殊 BGM）"},
+            "1426": {"zh-CN": "飞鹰掠过", "zh-TW": "飛鷹掠空秀", "en": "EAGLE FLY BY"},
+            "1427": {"zh-CN": "轨道彩纸秀", "zh-TW": "軌道彩紙秀", "en": "ORBITAL CONFETTI"},
+            "1428": {"zh-CN": "轨道炮攻击", "zh-TW": "軌道電磁炮攻擊", "en": "ORBITAL RAILCANNON STRIKE"},
+        },
         "effects": {},
     }
     for effect in effects:
